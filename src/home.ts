@@ -3,7 +3,7 @@ import { CONTINENTS } from './continents'
 import { EUROPE_PATH } from './europe'
 import { matching, newGame, pickBeers } from './game'
 import { esc } from './html'
-import { addRecent, loadBest, loadRecent, loadSetup, saveSetup, type Setup } from './storage'
+import { loadBest, loadSeen, loadSetup, saveSetup, type Setup } from './storage'
 import type { Continent, Difficulty, Game } from './types'
 
 export const COLOURS = ['#c8202f', '#1f5fbf', '#0b7a4b', '#7b3fa0']
@@ -270,8 +270,7 @@ export function showHome(
     const names = setup.mode === 'solo' ? ['You'] : setup.names
     const players = names.map((name, i) => ({ name: name.trim() || `Player ${i + 1}`, colour: COLOURS[i] }))
     const { settings } = effective()
-    const ids = pickBeers(beers, settings, loadRecent())
-    addRecent(ids)
+    const ids = pickBeers(beers, settings, loadSeen())
     play(newGame(players, settings, ids))
   })
   go(start, false)

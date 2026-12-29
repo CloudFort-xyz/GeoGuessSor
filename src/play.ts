@@ -12,7 +12,7 @@ import {
 } from './game'
 import { distance, esc, number, pointsWord, safeUrl } from './html'
 import { GameMap, loadMapData } from './map'
-import { addRecent, loadBest, loadRecent, saveBest, saveGame } from './storage'
+import { loadBest, loadSeen, markSeen, saveBest, saveGame } from './storage'
 import type { Beer, Game, Point } from './types'
 
 interface Nav {
@@ -171,6 +171,7 @@ export async function showGame(app: HTMLElement, start: Game, nav: Nav) {
   }
 
   function drawGuess() {
+    markSeen(game.beerIds[game.round])
     const p = currentPlayer(game)
     const player = game.players[p]
     drawBeer(beerById(game.beerIds[game.round]))
@@ -268,8 +269,7 @@ ${
     window.scrollTo(0, 0)
     app.querySelector('#home')!.addEventListener('click', () => nav.home('beers'))
     app.querySelector('#again')!.addEventListener('click', () => {
-      const ids = pickBeers(beers, finished.settings, loadRecent())
-      addRecent(ids)
+      const ids = pickBeers(beers, finished.settings, loadSeen())
       nav.play(newGame(finished.players, finished.settings, ids))
     })
   }

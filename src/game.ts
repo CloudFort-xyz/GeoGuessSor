@@ -56,27 +56,30 @@ export const matching = (beers: Beer[], settings: Settings): Beer[] =>
   )
 
 /**
- * Random beers at the chosen levels; ones in `recent` only fill up a short list.
- * Chosen continents take turns, so a large pack doesn't crowd out a small one.
+ * Random beers with as few repeats as possible. `seen` lists the beers already shown on
+ * this device, latest first. Unseen beers go first, with the chosen continents taking turns
+ * so a large pack doesn't crowd out a small one. Once those run out, the beers seen
+ * longest ago come back.
  */
 export function pickBeers(
   beers: Beer[],
   settings: Settings,
-  recent: string[] = [],
+  seen: string[] = [],
   random: () => number = Math.random,
 ): string[] {
-  const seen = new Set(recent)
+  const lastSeen = new Map(seen.map((id, i) => [id, i]))
   const pool = shuffle(matching(beers, settings), random)
-  const packs = shuffle(settings.continents, random).map((c) => {
-    const pack = pool.filter((b) => b.continent === c)
-    return [...pack.filter((b) => !seen.has(b.id)), ...pack.filter((b) => seen.has(b.id))]
-  })
+  const unseen = pool.filter((b) => !lastSeen.has(b.id))
+  const packs = shuffle(settings.continents, random).map((c) => unseen.filter((b) => b.continent === c))
   const picked: Beer[] = []
   for (let i = 0; picked.length < settings.rounds && packs.some((p) => i < p.length); i++) {
     for (const pack of packs) if (i < pack.length) picked.push(pack[i])
   }
+  const again = pool
+    .filter((b) => lastSeen.has(b.id))
+    .sort((a, b) => lastSeen.get(b.id)! - lastSeen.get(a.id)!)
   // Shuffled again so the continents don't simply alternate.
-  return shuffle(picked.slice(0, settings.rounds), random).map((b) => b.id)
+  return shuffle([...picked, ...again].slice(0, settings.rounds), random).map((b) => b.id)
 }
 
 export function newGame(players: Player[], settings: Settings, beerIds: string[]): Game {

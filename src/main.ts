@@ -29,4 +29,6 @@ async function savePhotos() {
   await navigator.serviceWorker?.ready
   for (const beer of beers) if (beer.photo) await fetch(photoUrl(beer.photo.file)).catch(() => {})
 }
+// Ask the browser not to clear the list of seen beers when it runs low on space.
+void navigator.storage?.persist?.().catch(() => {})
 window.addEventListener('load', () => setTimeout(savePhotos, 4000))

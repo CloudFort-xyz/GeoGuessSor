@@ -46,9 +46,9 @@ export const loadSetup = () => {
 }
 export const saveSetup = (setup: Setup) => write('setup', setup)
 
-export const loadRecent = () => read<string[]>('recent') ?? []
-export const addRecent = (ids: string[]) =>
-  write('recent', [...ids, ...loadRecent().filter((id) => !ids.includes(id))].slice(0, 40))
+/** Every beer shown on this device, latest first. */
+export const loadSeen = () => read<string[]>('recent') ?? []
+export const markSeen = (id: string) => write('recent', [id, ...loadSeen().filter((s) => s !== id)])
 
 /** Best solo score as a share of the maximum, so games of any length compare. */
 export const loadBest = () => read<number>('best') ?? 0

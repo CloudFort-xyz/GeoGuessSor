@@ -65,7 +65,7 @@ export class GameMap {
   private readonly resize: ResizeObserver
 
   constructor(
-    private readonly el: HTMLElement,
+    el: HTMLElement,
     data: MapData,
     showLabels: boolean,
     continents: Continent[],
@@ -234,7 +234,8 @@ export class GameMap {
 
   destroy() {
     this.resize.disconnect()
-    this.map.remove()
-    this.el.replaceChildren()
+    this.onPin = null
+    // Leaflet fails if a map goes away in the middle of a zoom animation (0.25 s), so let it finish.
+    setTimeout(() => this.map.remove(), 500)
   }
 }

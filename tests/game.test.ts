@@ -62,6 +62,26 @@ describe('picking beers', () => {
   })
 })
 
+describe('repeats', () => {
+  it('shows every beer once before any comes back, then the oldest first', () => {
+    const all = { ...settings, rounds: 10, continents: ['europe', 'north-america'] as Settings['continents'] }
+    let seen: string[] = []
+    const play = () => {
+      const ids = pickBeers(beers, all, seen)
+      for (const id of ids) seen = [id, ...seen.filter((s) => s !== id)]
+      return ids
+    }
+    const games = Math.floor(beers.length / 10)
+    const shown = Array.from({ length: games }, play).flat()
+    expect(new Set(shown).size).toBe(games * 10)
+    const left = beers.map((b) => b.id).filter((id) => !shown.includes(id))
+    const next = play()
+    expect(next).toEqual(expect.arrayContaining(left))
+    const repeats = next.filter((id) => !left.includes(id)).sort()
+    expect(repeats).toEqual(shown.slice(0, 10 - left.length).sort())
+  })
+})
+
 describe('continents', () => {
   const beer = (id: string, continent: Beer['continent']) => ({ ...beers[0], id, continent })
   const mixed = [
