@@ -97,16 +97,30 @@ export async function showGame(app: HTMLElement, start: Game, nav: Nav) {
     }
     if (!beer.photo || game.settings.show === 'names') return byName()
     app.classList.remove('by-name')
-    beerEl.innerHTML = `<button type="button" class="photo" aria-label="Enlarge ${esc(beer.name)}">${picture(beer)}</button><h2>${esc(beer.name)}</h2>`
+    const blurred = game.settings.show === 'blurred' && game.phase === 'guess' && !game.peeked
+    const paid = game.settings.show === 'blurred' && game.phase === 'guess' && game.peeked
+    beerEl.classList.toggle('blurred', blurred)
+    beerEl.innerHTML = blurred
+      ? `<button type="button" class="photo" aria-label="Enlarge the blurred photo"><img src="${photoUrl(beer.photo.file)}" alt="Blurred photo of a beer"></button><button type="button" id="peek">Unblur for half the points</button>`
+      : `<button type="button" class="photo" aria-label="Enlarge ${esc(beer.name)}">${picture(beer)}</button><h2>${esc(beer.name)}${paid ? ' <small>Half points</small>' : ''}</h2>`
+    beerEl.querySelector('#peek')?.addEventListener('click', () => {
+      // Only the photo changes: the pin and the clock carry on.
+      game = { ...game, peeked: true }
+      saveGame(game)
+      drawBeer(beer)
+      beerEl.querySelector<HTMLElement>('.photo')!.focus()
+    })
     // A photo that can't load (offline, not seen before) leaves the name to play with.
     beerEl.querySelector('img')!.addEventListener('error', byName)
-    beerEl.querySelector('button')!.addEventListener('click', () => {
-      zoom.querySelector('div')!.innerHTML = picture(beer)
+    beerEl.querySelector('.photo')!.addEventListener('click', () => {
+      zoom.classList.toggle('blurred', blurred)
+      zoom.querySelector('div')!.innerHTML = beerEl.querySelector('.photo')!.innerHTML
       zoom.showModal()
     })
   }
 
   function set(next: Game) {
+    zoom.close()
     game = next
     saveGame(game)
     draw()
@@ -114,7 +128,7 @@ export async function showGame(app: HTMLElement, start: Game, nav: Nav) {
 
   function submit() {
     clearInterval(ticking)
-    set(submitGuess(game, scoreGuess(beerById(game.beerIds[game.round]), pin)))
+    set(submitGuess(game, scoreGuess(beerById(game.beerIds[game.round]), pin, game.peeked)))
   }
 
   function startClock() {
@@ -183,17 +197,17 @@ export async function showGame(app: HTMLElement, start: Game, nav: Nav) {
       .sort((a, b) => b.guess.points - a.guess.points)
     const total = totals(game)
     const result = solo
-      ? `<p class="points"><strong>${number(row[0]!.points)}</strong> ${pointsWord(row[0]!.points)}</p><meter min="0" max="${MAX_POINTS}" value="${row[0]!.points}">${row[0]!.points}</meter><p>${row[0]!.km === null ? 'No pin placed in time.' : `Your pin was ${distance(row[0]!.km)} away${row[0]!.nearest ? ` from ${esc(beer.locations[row[0]!.nearest].town)}` : ''}.`}</p>`
+      ? `<p class="points"><strong>${number(row[0]!.points)}</strong> ${pointsWord(row[0]!.points)}</p><meter min="0" max="${MAX_POINTS}" value="${row[0]!.points}">${row[0]!.points}</meter><p>${row[0]!.km === null ? 'No pin placed in time.' : `Your pin was ${distance(row[0]!.km)} away${row[0]!.nearest ? ` from ${esc(beer.locations[row[0]!.nearest].town)}` : ''}.`}${row[0]!.peeked ? ' Points halved for unblurring.' : ''}</p>`
       : `<ol class="scores">${order
           .map(
             ({ guess, p }) =>
-              `<li><i style="background:${game.players[p].colour}">${esc(letters[p])}</i><b>${esc(game.players[p].name)}</b><span>${guess.km === null ? 'no pin' : distance(guess.km)}</span><strong>+${number(guess.points)}</strong><small>${number(total[p])} total</small></li>`,
+              `<li><i style="background:${game.players[p].colour}">${esc(letters[p])}</i><b>${esc(game.players[p].name)}</b><span>${guess.km === null ? 'no pin' : distance(guess.km)}</span><strong>+${number(guess.points)}</strong><small>${number(total[p])} total${guess.peeked ? ', halved for unblurring' : ''}</small></li>`,
           )
           .join('')}</ol>`
-    const photo = game.settings.show === 'photos' ? beer.photo : undefined
+    const photo = game.settings.show === 'names' ? undefined : beer.photo
     const source = photo && safeUrl(photo.source)
     const licence = photo?.licenceUrl && safeUrl(photo.licenceUrl)
-    panel.innerHTML = `<div class="reveal"><h2>${esc(home.town)}, ${esc(beer.country)}</h2><p class="brewery-name">${esc(beer.brewery)}</p>${result}${beer.note || alsoCounts ? `<p class="note">${esc((beer.note ?? '') + alsoCounts)}</p>` : ''}${
+    panel.innerHTML = `<div class="reveal"><h2>${esc(home.town)}, ${esc(beer.country)}</h2><p class="brewery-name">${esc(beer.name === beer.brewery ? beer.name : `${beer.name}, ${beer.brewery}`)}</p>${result}${beer.note || alsoCounts ? `<p class="note">${esc((beer.note ?? '') + alsoCounts)}</p>` : ''}${
       photo
         ? `<p class="credit">Photo: ${source ? `<a href="${esc(source)}" target="_blank" rel="noopener">${esc(photo.credit)}</a>` : esc(photo.credit)}, ${licence ? `<a href="${esc(licence)}" target="_blank" rel="noopener">${esc(photo.licence)}</a>` : esc(photo.licence)}${photo.changes ? ` (${esc(photo.changes)})` : ''}</p>`
         : ''
@@ -272,7 +286,7 @@ ${
     return
   }
   // Fetch the whole game's photos up front, so losing the connection doesn't spoil it.
-  if (game.settings.show === 'photos') {
+  if (game.settings.show !== 'names') {
     for (const { photo } of game.beerIds.map(beerById)) if (photo) new Image().src = photoUrl(photo.file)
   }
   set(game)

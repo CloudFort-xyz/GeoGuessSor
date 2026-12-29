@@ -2,6 +2,8 @@ import { CONTINENTS } from './continents'
 import type { Beer, Game, Guess, Player, Point, Settings } from './types'
 
 export const MAX_POINTS = 5000
+/** What is left of a guess's points after unblurring the photo. */
+export const PEEK_SHARE = 0.5
 /** Many pins are town centres, so anything this close counts as spot on. */
 export const PERFECT_KM = 15
 
@@ -21,8 +23,8 @@ export function pointsFor(km: number, decayKm: number): number {
 }
 
 /** Scores against whichever accepted location is closest to the guess. */
-export function scoreGuess(beer: Beer, point: Point | null): Guess {
-  if (!point) return { point: null, km: null, points: 0, nearest: 0 }
+export function scoreGuess(beer: Beer, point: Point | null, peeked = false): Guess {
+  if (!point) return { point: null, km: null, points: 0, nearest: 0, peeked }
   let nearest = 0
   let km = Infinity
   beer.locations.forEach((location, i) => {
@@ -32,7 +34,8 @@ export function scoreGuess(beer: Beer, point: Point | null): Guess {
       nearest = i
     }
   })
-  return { point, km, points: pointsFor(km, CONTINENTS[beer.continent].decayKm), nearest }
+  const points = pointsFor(km, CONTINENTS[beer.continent].decayKm)
+  return { point, km, points: Math.round(points * (peeked ? PEEK_SHARE : 1)), nearest, peeked }
 }
 
 export function shuffle<T>(items: T[], random: () => number = Math.random): T[] {
@@ -102,7 +105,7 @@ export function submitGuess(game: Game, guess: Guess): Game {
   )
   const turn = game.turn + 1
   const done = turn >= game.players.length
-  return { ...game, guesses, turn: done ? game.turn : turn, phase: done ? 'reveal' : 'handover' }
+  return { ...game, guesses, turn: done ? game.turn : turn, phase: done ? 'reveal' : 'handover', peeked: false }
 }
 
 export function nextRound(game: Game): Game {

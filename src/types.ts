@@ -44,6 +44,8 @@ export interface Guess {
   points: number
   /** Index of the accepted location the guess was scored against */
   nearest: number
+  /** The player unblurred the photo, which halved the points */
+  peeked?: boolean
 }
 
 export interface Player {
@@ -57,8 +59,11 @@ export interface Settings {
   timer: number
   levels: Difficulty[]
   continents: Continent[]
-  /** Photos leaves out beers that have none; names can use every beer */
-  show: 'photos' | 'names'
+  /**
+   * Photos and blurred leave out beers without a photo; names can use every beer.
+   * Blurred hides the name too, until the player pays for a clear look.
+   */
+  show: 'photos' | 'blurred' | 'names'
   labels: boolean
 }
 
@@ -75,4 +80,6 @@ export interface Game {
   /** guesses[round][player] */
   guesses: (Guess | null)[][]
   phase: Phase
+  /** The current player has unblurred the photo. Saved, so reloading doesn't undo the penalty. */
+  peeked?: boolean
 }

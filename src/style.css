@@ -195,6 +195,13 @@ meter { width: 100%; height: 18px; }
 .handover .primary { margin-top: 16px; min-width: 220px; background: var(--foam); border-color: var(--foam); color: var(--bottle); }
 .handover .primary:hover { background: #fff; }
 
+/* Blurred photos: the blur follows the size of the photo, so enlarging doesn't make it readable */
+.photo, .zoom > div { container-type: size; }
+.photo { overflow: hidden; }
+.blurred img { filter: blur(1.5cqh); pointer-events: none; -webkit-touch-callout: none; user-select: none; }
+#peek { margin: 8px 16px 10px; }
+.beer h2 small { display: inline-block; vertical-align: middle; margin-left: 6px; padding: 3px 9px; border-radius: 7px; background: var(--cap); color: #fff; font: 700 14px/1.3 'Figtree Variable', sans-serif; }
+
 /* Name only, or a photo that couldn't load */
 .by-name .beer { grid-template-rows: 1fr; align-items: center; }
 .by-name .beer h2 { font-size: clamp(28px, 8vw, 40px); padding: 20px 16px; }

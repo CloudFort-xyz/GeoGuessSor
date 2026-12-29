@@ -82,8 +82,9 @@ export function showHome(app: HTMLElement, saved: Game | null, play: (game: Game
     }
     <fieldset><legend>Show beers as</legend><div class="choices">
       <label><input type="radio" name="show" value="photos" ${setup.settings.show === 'photos' ? 'checked' : ''}><span>Photos</span></label>
+      <label><input type="radio" name="show" value="blurred" ${setup.settings.show === 'blurred' ? 'checked' : ''}><span>Blurred</span></label>
       <label><input type="radio" name="show" value="names" ${setup.settings.show === 'names' ? 'checked' : ''}><span>Name only</span></label>
-    </div></fieldset>
+    </div><p class="hint" id="show-hint"></p></fieldset>
     ${radios('rounds', 'Beers', [[3, '3'], [5, '5'], [10, '10']], setup.settings.rounds)}
     ${radios('timer', 'Time per guess', [[0, 'No limit'], [30, '30 s'], [60, '60 s']], setup.settings.timer)}
     <fieldset><legend>Which beers</legend><div class="choices">${LEVELS.map(
@@ -148,12 +149,14 @@ export function showHome(app: HTMLElement, saved: Game | null, play: (game: Game
     show('level', settings.levels, canLevels)
     const noContinent = available.filter((c) => !canContinents.includes(c))
     const empty = LEVELS.filter((l) => !canLevels.includes(l))
+    app.querySelector('#show-hint')!.textContent =
+      settings.show === 'blurred' ? 'You can unblur a photo, but that guess then earns half the points.' : ''
     const missing = [
       ...noContinent.map((c) => CONTINENTS[c].name),
       ...empty.map((l) => LEVEL_NAMES[l]),
     ]
     app.querySelector('#hint')!.textContent =
-      missing.length && settings.show === 'photos'
+      missing.length && settings.show !== 'names'
         ? `No photos yet: ${missing.join(', ')}. Play those with "Name only".`
         : ''
     const n = matching(beers, settings).length

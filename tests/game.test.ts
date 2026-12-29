@@ -43,6 +43,10 @@ describe('scoring', () => {
     expect(scoreGuess(beer, { lat: 55.56, lon: 9.75 })).toMatchObject({ nearest: 1, points: MAX_POINTS })
     expect(scoreGuess(beer, { lat: 55.67, lon: 12.56 })).toMatchObject({ nearest: 0, points: MAX_POINTS })
   })
+  it('halves the points after unblurring', () => {
+    const [beer] = beers
+    expect(scoreGuess(beer, beer.locations[0], true)).toMatchObject({ points: MAX_POINTS / 2, peeked: true })
+  })
   it('gives nothing without a pin', () => {
     expect(scoreGuess(beers[0], null)).toMatchObject({ points: 0, km: null })
   })
@@ -105,6 +109,10 @@ describe('hot seat', () => {
     const game = newGame(players, settings, ['x'])
     game.guesses = [[guess(10), guess(50), guess(50)]]
     expect(standings(game).map((s) => [s.player, s.place])).toEqual([[1, 1], [2, 1], [0, 3]])
+  })
+  it('blurs the photo again for the next player', () => {
+    const game = { ...newGame(players, settings, ['x']), phase: 'guess' as const, peeked: true }
+    expect(submitGuess(game, guess(5)).peeked).toBe(false)
   })
   it('ignores a second submit', () => {
     const game = submitGuess({ ...newGame(players.slice(0, 1), settings, ['x']) }, guess(5))

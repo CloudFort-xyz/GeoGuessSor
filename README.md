@@ -41,6 +41,8 @@ Every push to `main` is tested and deployed to GitHub Pages by `.github/workflow
 
 ## Scoring
 
+In "Blurred" games, unblurring the photo halves the points for that guess.
+
 Within 15 km is worth the full 5,000 points. Beyond that the score falls off smoothly: for a European beer, about 3,100 points at 300 km and 1,000 at 1,000 km. North America is larger, so it is more forgiving: about 3,600 points at 300 km. See `src/game.ts`.
 
 ## Credits
