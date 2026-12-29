@@ -1,0 +1,123 @@
+import type { Beer, Game, Guess, Player, Point, Settings } from './types'
+
+export const MAX_POINTS = 5000
+/** Many pins are town centres, so anything this close counts as spot on. */
+export const PERFECT_KM = 15
+/** Distance scale of the score curve, tuned for a map of Europe. */
+const DECAY_KM = 600
+
+export function distanceKm(a: Point, b: Point): number {
+  const rad = Math.PI / 180
+  const dLat = (b.lat - a.lat) * rad
+  const dLon = (b.lon - a.lon) * rad
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2
+  return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)))
+}
+
+export function pointsFor(km: number): number {
+  if (km <= PERFECT_KM) return MAX_POINTS
+  return Math.round(MAX_POINTS * Math.exp(-(km - PERFECT_KM) / DECAY_KM))
+}
+
+/** Scores against whichever accepted location is closest to the guess. */
+export function scoreGuess(beer: Beer, point: Point | null): Guess {
+  if (!point) return { point: null, km: null, points: 0, nearest: 0 }
+  let nearest = 0
+  let km = Infinity
+  beer.locations.forEach((location, i) => {
+    const d = distanceKm(point, location)
+    if (d < km) {
+      km = d
+      nearest = i
+    }
+  })
+  return { point, km, points: pointsFor(km), nearest }
+}
+
+export function shuffle<T>(items: T[], random: () => number = Math.random): T[] {
+  const out = [...items]
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1))
+    ;[out[i], out[j]] = [out[j], out[i]]
+  }
+  return out
+}
+
+/** Random beers at the chosen levels; ones in `recent` only fill up a short list. */
+export function pickBeers(
+  beers: Beer[],
+  settings: Settings,
+  recent: string[] = [],
+  random: () => number = Math.random,
+): string[] {
+  const seen = new Set(recent)
+  const pool = shuffle(
+    beers.filter((b) => settings.levels.includes(b.difficulty)),
+    random,
+  )
+  const fresh = pool.filter((b) => !seen.has(b.id))
+  const stale = pool.filter((b) => seen.has(b.id))
+  return [...fresh, ...stale].slice(0, settings.rounds).map((b) => b.id)
+}
+
+export function newGame(players: Player[], settings: Settings, beerIds: string[]): Game {
+  return {
+    version: 1,
+    players,
+    settings: { ...settings, rounds: beerIds.length },
+    beerIds,
+    round: 0,
+    turn: 0,
+    guesses: beerIds.map(() => players.map(() => null)),
+    phase: players.length > 1 ? 'handover' : 'guess',
+  }
+}
+
+/** The starting player moves on by one each round, so nobody always goes last. */
+export function currentPlayer(game: Game): number {
+  return (game.round + game.turn) % game.players.length
+}
+
+export function submitGuess(game: Game, guess: Guess): Game {
+  if (game.phase !== 'guess') return game
+  const player = currentPlayer(game)
+  const guesses = game.guesses.map((row, r) =>
+    r === game.round ? row.map((g, p) => (p === player ? guess : g)) : row,
+  )
+  const turn = game.turn + 1
+  const done = turn >= game.players.length
+  return { ...game, guesses, turn: done ? game.turn : turn, phase: done ? 'reveal' : 'handover' }
+}
+
+export function nextRound(game: Game): Game {
+  if (game.phase !== 'reveal') return game
+  if (game.round + 1 >= game.beerIds.length) return { ...game, phase: 'final' }
+  return {
+    ...game,
+    round: game.round + 1,
+    turn: 0,
+    phase: game.players.length > 1 ? 'handover' : 'guess',
+  }
+}
+
+export function totals(game: Game): number[] {
+  return game.players.map((_, p) =>
+    game.guesses.reduce((sum, row) => sum + (row[p]?.points ?? 0), 0),
+  )
+}
+
+export interface Standing {
+  player: number
+  points: number
+  /** 1-based; players on equal points share a place */
+  place: number
+}
+
+export function standings(game: Game): Standing[] {
+  const points = totals(game)
+  return points
+    .map((p, player) => ({ player, points: p, place: 1 + points.filter((q) => q > p).length }))
+    .sort((a, b) => b.points - a.points)
+}
