@@ -118,26 +118,48 @@ export function showHome(app: HTMLElement, saved: Game | null, play: (game: Game
   }
   drawPlayers()
 
+  /**
+   * What a game would really use: choices without a single playable beer drop out,
+   * and at least one stays on. The setup keeps the player's own picks for later.
+   */
+  function effective() {
+    const { settings } = setup
+    const has = (part: Partial<Setup['settings']>) => matching(beers, { ...settings, ...part }).length > 0
+    const keep = <T>(chosen: T[], possible: T[]) => {
+      const kept = chosen.filter((v) => possible.includes(v))
+      return kept.length ? kept : possible.slice(0, 1)
+    }
+    const canContinents = available.filter((c) => has({ levels: LEVELS, continents: [c] }))
+    const continents = keep(settings.continents, canContinents)
+    const canLevels = LEVELS.filter((l) => has({ levels: [l], continents }))
+    const levels = keep(settings.levels, canLevels)
+    return { settings: { ...settings, continents, levels }, canContinents, canLevels }
+  }
+
   function drawCount() {
-    // Levels without a single playable beer are switched off, and the player's own choice is kept.
-    const empty = LEVELS.filter((l) => !matching(beers, { ...setup.settings, levels: [l] }).length)
-    for (const input of form.querySelectorAll<HTMLInputElement>('[name=level]')) {
-      const level = input.value as Difficulty
-      input.disabled = empty.includes(level)
-      input.checked = !input.disabled && setup.settings.levels.includes(level)
+    const { settings, canContinents, canLevels } = effective()
+    const show = (name: string, on: string[], possible: string[]) => {
+      for (const input of form.querySelectorAll<HTMLInputElement>(`[name=${name}]`)) {
+        input.disabled = !possible.includes(input.value)
+        input.checked = on.includes(input.value)
+      }
     }
-    if (empty.length < LEVELS.length && !form.querySelector('[name=level]:checked')) {
-      setup.settings.levels.push(LEVELS.find((l) => !empty.includes(l))!)
-      return drawCount()
-    }
+    show('continent', settings.continents, canContinents)
+    show('level', settings.levels, canLevels)
+    const noContinent = available.filter((c) => !canContinents.includes(c))
+    const empty = LEVELS.filter((l) => !canLevels.includes(l))
+    const missing = [
+      ...noContinent.map((c) => CONTINENTS[c].name),
+      ...empty.map((l) => LEVEL_NAMES[l]),
+    ]
     app.querySelector('#hint')!.textContent =
-      empty.length && setup.settings.show === 'photos'
-        ? `No photos yet for ${empty.map((l) => LEVEL_NAMES[l].toLowerCase()).join(' or ')} beers. Play those with "Name only".`
+      missing.length && settings.show === 'photos'
+        ? `No photos yet: ${missing.join(', ')}. Play those with "Name only".`
         : ''
-    const n = matching(beers, setup.settings).length
+    const n = matching(beers, settings).length
     app.querySelector<HTMLButtonElement>('#start')!.disabled = n === 0
     app.querySelector('#count')!.textContent =
-      n === 0 ? 'No beers match these choices.' : n < setup.settings.rounds ? `Only ${n} beers match these choices.` : ''
+      n === 0 ? 'No beers match these choices.' : n < settings.rounds ? `Only ${n} beers match these choices.` : ''
   }
   drawCount()
 
@@ -168,12 +190,14 @@ export function showHome(app: HTMLElement, saved: Game | null, play: (game: Game
       const chosen = [...form.querySelectorAll<HTMLInputElement>(`[name=${input.name}]:checked`)].map((c) => c.value)
       // At least one has to stay on.
       if (!chosen.length) input.checked = true
-      else if (input.name === 'level')
-        setup.settings.levels = [
-          ...(chosen as Difficulty[]),
-          ...setup.settings.levels.filter((l) => form.querySelector<HTMLInputElement>(`[name=level][value=${l}]`)!.disabled),
-        ]
-      else setup.settings.continents = chosen as Continent[]
+      else {
+        const off = [...form.querySelectorAll<HTMLInputElement>(`[name=${input.name}]:disabled`)].map((c) => c.value)
+        if (input.name === 'level') {
+          setup.settings.levels = [...chosen, ...off.filter((v) => setup.settings.levels.includes(v as Difficulty))] as Difficulty[]
+        } else {
+          setup.settings.continents = [...chosen, ...off.filter((v) => setup.settings.continents.includes(v as Continent))] as Continent[]
+        }
+      }
     }
     drawCount()
   })
@@ -182,9 +206,10 @@ export function showHome(app: HTMLElement, saved: Game | null, play: (game: Game
     saveSetup(setup)
     const names = setup.mode === 'solo' ? ['You'] : setup.names
     const players = names.map((name, i) => ({ name: name.trim() || `Player ${i + 1}`, colour: COLOURS[i] }))
-    const ids = pickBeers(beers, setup.settings, loadRecent())
+    const { settings } = effective()
+    const ids = pickBeers(beers, settings, loadRecent())
     addRecent(ids)
-    play(newGame(players, setup.settings, ids))
+    play(newGame(players, settings, ids))
   })
   app.querySelector('#resume')?.addEventListener('click', () => play(saved!))
 }

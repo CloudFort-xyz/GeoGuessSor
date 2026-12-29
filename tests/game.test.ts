@@ -50,7 +50,7 @@ describe('scoring', () => {
 
 describe('picking beers', () => {
   it('respects the level and avoids recent beers', () => {
-    const easy = beers.filter((b) => b.difficulty === 'easy')
+    const easy = beers.filter((b) => b.difficulty === 'easy' && b.continent === 'europe')
     const recent = easy.slice(3).map((b) => b.id)
     const ids = pickBeers(beers, { ...settings, levels: ['easy'] }, recent)
     expect(ids.sort()).toEqual(easy.slice(0, 3).map((b) => b.id).sort())

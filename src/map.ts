@@ -70,15 +70,17 @@ export class GameMap {
     showLabels: boolean,
     continents: Continent[],
   ) {
-    this.view = continents.reduce(
-      (all, c) => all.extend(CONTINENTS[c].view),
-      L.latLngBounds(CONTINENTS[continents[0]].view),
-    )
+    const around = (key: 'view' | 'limits') =>
+      continents.reduce(
+        (all, c) => all.extend(CONTINENTS[c][key]),
+        L.latLngBounds(CONTINENTS[continents[0]][key]),
+      )
+    this.view = around('view')
     const renderer = L.canvas({ padding: 0.4 })
     this.map = L.map(el, {
       zoomControl: false,
       attributionControl: false,
-      maxBounds: this.view.pad(0.6),
+      maxBounds: around('limits'),
       maxBoundsViscosity: 0.9,
       minZoom: 1.25,
       maxZoom: 10,
