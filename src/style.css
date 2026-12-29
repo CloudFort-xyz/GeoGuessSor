@@ -161,6 +161,7 @@ legend { font-weight: 700; padding: 0 0 6px; }
   .home:not([data-step='title']) .foam h1 { display: none; }
 }
 @media (max-height: 320px) {
+  .card section, .groups { gap: 4px; }
   .choices span, .card .rules, .card .back { min-height: 36px; }
 }
 @media (min-width: 700px) and (min-height: 700px) {
