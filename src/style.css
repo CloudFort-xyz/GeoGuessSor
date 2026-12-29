@@ -102,6 +102,10 @@ legend { font-weight: 700; padding: 0 0 6px; }
 .mode { gap: 0; background: #f1e7c8; border-radius: 12px; padding: 4px; }
 .mode span { border: 0; min-height: 48px; font-size: 18px; }
 .mode :checked + span { background: var(--lager); }
+.choices :disabled { cursor: not-allowed; }
+.choices :disabled + span { border-style: dashed; color: #6b6f62; font-weight: 500; }
+.hint { font-size: 15px; margin-top: 6px; }
+.hint:empty { display: none; }
 .choices :focus-visible + span, .mode :focus-visible + span { outline: 3px solid #1f5fbf; outline-offset: 2px; }
 .count { text-align: center; font-size: 15px; }
 .switch { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
@@ -151,7 +155,7 @@ legend { font-weight: 700; padding: 0 0 6px; }
 .beer { grid-area: beer; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; background: #f3e3b1; text-align: center; }
 .beer h2 { font-size: 20px; padding: 4px 16px 10px; }
 .photo { min-height: 0; width: 100%; height: 100%; padding: 8px 0 0; border: 0; border-radius: 0; background: none; cursor: zoom-in; }
-.photo img, .photo svg { display: block; width: 100%; height: 100%; object-fit: contain; }
+.photo img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .map-wrap { grid-area: map; position: relative; }
 #map { position: absolute; inset: 0; background: #8cc9d6; font: inherit; z-index: 0; cursor: crosshair; }
 #map:focus-visible { outline-offset: -4px; }
@@ -174,6 +178,7 @@ meter { width: 100%; height: 18px; }
 .scores small { grid-column: 2 / -1; font-size: 13px; line-height: 1.1; }
 [data-phase='reveal'].play { grid-template-rows: auto 0 minmax(0, 1fr) auto; }
 [data-phase='reveal'] .beer { overflow: hidden; }
+
 .reveal { max-height: 52dvh; overflow-y: auto; }
 .handover {
   position: absolute;
@@ -190,9 +195,15 @@ meter { width: 100%; height: 18px; }
 .handover .primary { margin-top: 16px; min-width: 220px; background: var(--foam); border-color: var(--foam); color: var(--bottle); }
 .handover .primary:hover { background: #fff; }
 
+/* Name only, or a photo that couldn't load */
+.by-name .beer { grid-template-rows: 1fr; align-items: center; }
+.by-name .beer h2 { font-size: clamp(28px, 8vw, 40px); padding: 20px 16px; }
+.by-name.play:not([data-phase='reveal']) { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+[data-phase='handover'] .beer { visibility: hidden; }
+
 /* Desktop, tablets and phones held sideways: beer on the left, map on the right */
 @media (min-aspect-ratio: 1/1) {
-  .play, [data-phase='reveal'].play {
+  .play, .by-name.play:not([data-phase='reveal']), [data-phase='reveal'].play {
     grid-template: auto minmax(0, 1fr) auto / clamp(230px, 32vw, 420px) minmax(0, 1fr);
     grid-template-areas: 'bar bar' 'beer map' 'panel map';
   }
@@ -202,6 +213,7 @@ meter { width: 100%; height: 18px; }
 }
 @media (min-aspect-ratio: 1/1) and (min-height: 600px) {
   .beer h2 { font-size: 26px; padding-block: 8px 18px; }
+  .by-name .beer h2 { font-size: clamp(32px, 4vw, 54px); }
   .panel { padding: 18px; }
   .reveal h2 { font-size: 28px; }
 }
@@ -229,7 +241,7 @@ dialog { border: 0; padding: 0; color: inherit; background: var(--foam); }
 dialog::backdrop { background: rgb(18 41 31 / 0.75); }
 .zoom { width: 100vw; height: 100dvh; max-width: none; max-height: none; background: #f3e3b1; cursor: zoom-out; }
 .zoom > div { height: 100%; padding: 16px; }
-.zoom img, .zoom svg { display: block; width: 100%; height: 100%; object-fit: contain; }
+.zoom img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .zoom button { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 12px; width: 48px; padding: 0; font-size: 24px; }
 .leave { width: min(400px, 100% - 32px); border-radius: 18px; padding: 22px; }
 .leave p { margin: 8px 0 18px; }
@@ -250,7 +262,7 @@ dialog::backdrop { background: rgb(18 41 31 / 0.75); }
 .actions button { min-height: 54px; flex: 1 1 180px; }
 .recap { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 12px; }
 .recap li { display: flex; gap: 14px; align-items: center; background: var(--foam); border-radius: 14px; padding: 12px; }
-.recap img, .recap svg { width: 56px; height: 96px; object-fit: contain; flex: none; }
+.recap img { width: 56px; height: 96px; object-fit: contain; flex: none; }
 .recap h3 { font-size: 17px; line-height: 1.2; }
 .marks { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 4px; font-weight: 700; }
 .marks span { display: inline-flex; align-items: center; gap: 5px; }

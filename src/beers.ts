@@ -10,4 +10,6 @@ export const available = (Object.keys(CONTINENTS) as Continent[]).filter((c) =>
 
 const byId = new Map(beers.map((b) => [b.id, b]))
 export const hasBeer = (id: string) => byId.has(id)
+export const photoUrl = (file: string) =>
+  `${import.meta.env.BASE_URL}photos/${encodeURIComponent(file)}`
 export const beerById = (id: string) => byId.get(id)!

@@ -202,8 +202,9 @@ export class GameMap {
           zIndexOffset: 500,
         }).bindTooltip(esc(loc.town), {
           permanent: true,
-          direction: 'bottom',
-          offset: [0, i === 0 ? 20 : 14],
+          // Main town below its pin, extra ones above, so close pairs stay readable.
+          direction: i === 0 ? 'bottom' : 'top',
+          offset: [0, i === 0 ? 20 : -14],
           className: 'town-tip',
         }),
       )

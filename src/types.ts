@@ -57,6 +57,8 @@ export interface Settings {
   timer: number
   levels: Difficulty[]
   continents: Continent[]
+  /** Photos leaves out beers that have none; names can use every beer */
+  show: 'photos' | 'names'
   labels: boolean
 }
 

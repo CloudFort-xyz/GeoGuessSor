@@ -13,7 +13,7 @@ const LEVEL_NAMES = { easy: 'Famous', medium: 'Known', hard: 'Obscure' }
 const DEFAULTS: Setup = {
   mode: 'solo',
   names: ['', ''],
-  settings: { rounds: 5, timer: 0, levels: ['easy'], continents: ['europe'], labels: true },
+  settings: { rounds: 5, timer: 0, levels: ['easy'], continents: ['europe'], show: 'photos', labels: true },
 }
 
 const radios = (name: string, legend: string, options: [number, string][], value: number) => `
@@ -80,12 +80,16 @@ export function showHome(app: HTMLElement, saved: Game | null, play: (game: Game
             .join('')}</div></fieldset>`
         : ''
     }
+    <fieldset><legend>Show beers as</legend><div class="choices">
+      <label><input type="radio" name="show" value="photos" ${setup.settings.show === 'photos' ? 'checked' : ''}><span>Photos</span></label>
+      <label><input type="radio" name="show" value="names" ${setup.settings.show === 'names' ? 'checked' : ''}><span>Name only</span></label>
+    </div></fieldset>
     ${radios('rounds', 'Beers', [[3, '3'], [5, '5'], [10, '10']], setup.settings.rounds)}
     ${radios('timer', 'Time per guess', [[0, 'No limit'], [30, '30 s'], [60, '60 s']], setup.settings.timer)}
     <fieldset><legend>Which beers</legend><div class="choices">${LEVELS.map(
       (l) =>
         `<label><input type="checkbox" name="level" value="${l}" ${setup.settings.levels.includes(l) ? 'checked' : ''}><span>${LEVEL_NAMES[l]}</span></label>`,
-    ).join('')}</div></fieldset>
+    ).join('')}</div><p class="hint" id="hint"></p></fieldset>
     <label class="switch"><input type="checkbox" name="labels" ${setup.settings.labels ? 'checked' : ''}> Show country and town names on the map</label>
     <button class="primary" id="start">Start game</button>
     <p class="count" id="count" role="status"></p>
@@ -115,10 +119,25 @@ export function showHome(app: HTMLElement, saved: Game | null, play: (game: Game
   drawPlayers()
 
   function drawCount() {
+    // Levels without a single playable beer are switched off, and the player's own choice is kept.
+    const empty = LEVELS.filter((l) => !matching(beers, { ...setup.settings, levels: [l] }).length)
+    for (const input of form.querySelectorAll<HTMLInputElement>('[name=level]')) {
+      const level = input.value as Difficulty
+      input.disabled = empty.includes(level)
+      input.checked = !input.disabled && setup.settings.levels.includes(level)
+    }
+    if (empty.length < LEVELS.length && !form.querySelector('[name=level]:checked')) {
+      setup.settings.levels.push(LEVELS.find((l) => !empty.includes(l))!)
+      return drawCount()
+    }
+    app.querySelector('#hint')!.textContent =
+      empty.length && setup.settings.show === 'photos'
+        ? `No photos yet for ${empty.map((l) => LEVEL_NAMES[l].toLowerCase()).join(' or ')} beers. Play those with "Name only".`
+        : ''
     const n = matching(beers, setup.settings).length
     app.querySelector<HTMLButtonElement>('#start')!.disabled = n === 0
     app.querySelector('#count')!.textContent =
-      n === 0 ? 'No beers match. Pick another level.' : n < setup.settings.rounds ? `Only ${n} beers match these choices.` : ''
+      n === 0 ? 'No beers match these choices.' : n < setup.settings.rounds ? `Only ${n} beers match these choices.` : ''
   }
   drawCount()
 
@@ -141,13 +160,19 @@ export function showHome(app: HTMLElement, saved: Game | null, play: (game: Game
       drawPlayers()
     } else if (input.name === 'rounds' || input.name === 'timer') {
       setup.settings[input.name] = Number(input.value)
+    } else if (input.name === 'show') {
+      setup.settings.show = input.value as Setup['settings']['show']
     } else if (input.name === 'labels') {
       setup.settings.labels = input.checked
     } else if (input.name === 'level' || input.name === 'continent') {
       const chosen = [...form.querySelectorAll<HTMLInputElement>(`[name=${input.name}]:checked`)].map((c) => c.value)
       // At least one has to stay on.
       if (!chosen.length) input.checked = true
-      else if (input.name === 'level') setup.settings.levels = chosen as Difficulty[]
+      else if (input.name === 'level')
+        setup.settings.levels = [
+          ...(chosen as Difficulty[]),
+          ...setup.settings.levels.filter((l) => form.querySelector<HTMLInputElement>(`[name=level][value=${l}]`)!.disabled),
+        ]
       else setup.settings.continents = chosen as Continent[]
     }
     drawCount()

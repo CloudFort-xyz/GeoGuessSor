@@ -46,7 +46,10 @@ export function shuffle<T>(items: T[], random: () => number = Math.random): T[] 
 
 export const matching = (beers: Beer[], settings: Settings): Beer[] =>
   beers.filter(
-    (b) => settings.levels.includes(b.difficulty) && settings.continents.includes(b.continent),
+    (b) =>
+      settings.levels.includes(b.difficulty) &&
+      settings.continents.includes(b.continent) &&
+      (settings.show === 'names' || !!b.photo),
   )
 
 /**

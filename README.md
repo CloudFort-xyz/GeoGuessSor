@@ -36,7 +36,7 @@ Every push to `main` is tested and deployed to GitHub Pages by `.github/workflow
 
 - `locations` lists every accepted answer, the original home first. A guess is scored against the closest one.
 - `continent` is `europe` or `north-america`. The start screen offers every continent that has beers. New ones go in `src/continents.ts`.
-- `photo` is optional. The file goes in `public/photos/`. Beers without a photo get a drawn bottle. Photos keep their own licences, given with each record.
+- `photo` is optional. The file goes in `public/photos/`. Beers without a photo only appear in "Name only" games. Photos keep their own licences, given with each record.
 - `node scripts/import-beers.mjs <folder> <continent>` replaces one continent's beers and photos with a prepared `beers.json` and `images/` folder.
 
 ## Scoring

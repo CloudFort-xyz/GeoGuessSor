@@ -1,5 +1,4 @@
-import { beerById, beers } from './beers'
-import { bottleSvg } from './bottle'
+import { beerById, beers, photoUrl } from './beers'
 import {
   currentPlayer,
   MAX_POINTS,
@@ -84,29 +83,25 @@ export async function showGame(app: HTMLElement, start: Game, nav: Nav) {
   })
   zoom.addEventListener('click', () => zoom.close())
 
-  function picture(beer: Beer): string {
-    return beer.photo
-      ? `<img src="${import.meta.env.BASE_URL}photos/${encodeURIComponent(beer.photo.file)}" alt="${esc(beer.name)}">`
-      : bottleSvg(beer)
-  }
-  /** A photo that can't load (offline, not seen before) turns into the drawn bottle. */
-  function guard(root: HTMLElement, beer: Beer) {
-    root.querySelector('img')?.addEventListener('error', (e) => {
-      ;(e.target as Element).outerHTML = bottleSvg(beer)
-    })
-  }
+  const picture = (beer: Beer) =>
+    beer.photo ? `<img src="${photoUrl(beer.photo.file)}" alt="${esc(beer.name)}">` : ''
 
   function drawBeer(beer: Beer | null) {
     if (!beer) {
       beerEl.innerHTML = ''
       return
     }
+    const byName = () => {
+      app.classList.add('by-name')
+      beerEl.innerHTML = `<h2>${esc(beer.name)}</h2>`
+    }
+    if (!beer.photo || game.settings.show === 'names') return byName()
+    app.classList.remove('by-name')
     beerEl.innerHTML = `<button type="button" class="photo" aria-label="Enlarge ${esc(beer.name)}">${picture(beer)}</button><h2>${esc(beer.name)}</h2>`
-    guard(beerEl, beer)
+    // A photo that can't load (offline, not seen before) leaves the name to play with.
+    beerEl.querySelector('img')!.addEventListener('error', byName)
     beerEl.querySelector('button')!.addEventListener('click', () => {
-      const box = zoom.querySelector('div')!
-      box.innerHTML = picture(beer)
-      guard(box, beer)
+      zoom.querySelector('div')!.innerHTML = picture(beer)
       zoom.showModal()
     })
   }
@@ -195,7 +190,7 @@ export async function showGame(app: HTMLElement, start: Game, nav: Nav) {
               `<li><i style="background:${game.players[p].colour}">${esc(letters[p])}</i><b>${esc(game.players[p].name)}</b><span>${guess.km === null ? 'no pin' : distance(guess.km)}</span><strong>+${number(guess.points)}</strong><small>${number(total[p])} total</small></li>`,
           )
           .join('')}</ol>`
-    const photo = beer.photo
+    const photo = game.settings.show === 'photos' ? beer.photo : undefined
     const source = photo && safeUrl(photo.source)
     const licence = photo?.licenceUrl && safeUrl(photo.licenceUrl)
     panel.innerHTML = `<div class="reveal"><h2>${esc(home.town)}, ${esc(beer.country)}</h2><p class="brewery-name">${esc(beer.brewery)}</p>${result}${beer.note || alsoCounts ? `<p class="note">${esc((beer.note ?? '') + alsoCounts)}</p>` : ''}${
@@ -252,7 +247,9 @@ ${
           .join('')}</p></div></li>`
       })
       .join('')}</ul></main>`
-    app.querySelectorAll<HTMLElement>('.recap li').forEach((li, r) => guard(li, beerById(finished.beerIds[r])))
+    app
+      .querySelectorAll('.recap img')
+      .forEach((img) => img.addEventListener('error', () => img.remove()))
     window.scrollTo(0, 0)
     app.querySelector('#home')!.addEventListener('click', nav.home)
     app.querySelector('#again')!.addEventListener('click', () => {
@@ -273,6 +270,10 @@ ${
       '<div class="guess"><p>The map could not load. Check your connection.</p><button type="button" class="primary" id="retry">Try again</button></div>'
     $('#retry').addEventListener('click', () => nav.play(game))
     return
+  }
+  // Fetch the whole game's photos up front, so losing the connection doesn't spoil it.
+  if (game.settings.show === 'photos') {
+    for (const { photo } of game.beerIds.map(beerById)) if (photo) new Image().src = photoUrl(photo.file)
   }
   set(game)
 }

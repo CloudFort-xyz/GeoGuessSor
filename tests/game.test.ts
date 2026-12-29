@@ -17,7 +17,7 @@ import {
 } from '../src/game'
 import type { Beer, Guess, Settings } from '../src/types'
 
-const settings: Settings = { rounds: 3, timer: 0, levels: ['easy', 'medium', 'hard'], continents: ['europe'], labels: true }
+const settings: Settings = { rounds: 3, timer: 0, levels: ['easy', 'medium', 'hard'], continents: ['europe'], show: 'names', labels: true }
 const guess = (points: number): Guess => ({ point: { lat: 50, lon: 10 }, km: 1, points, nearest: 0 })
 const players = ['A', 'B', 'C'].map((name) => ({ name, colour: '#000' }))
 
@@ -73,6 +73,10 @@ describe('continents', () => {
     const ids = pick(['europe', 'north-america'])
     expect(ids.filter((id) => id.startsWith('n'))).toHaveLength(5)
     expect(new Set(pick(['europe', 'north-america'], 20)).size).toBe(20)
+  })
+  it('leaves out beers without a photo in photo games', () => {
+    const ids = pickBeers(beers, { ...settings, rounds: 500, show: 'photos' })
+    expect(ids).toHaveLength(beers.filter((b) => b.photo && b.continent === 'europe').length)
   })
   it('forgives bigger misses on the bigger continent', () => {
     expect(pointsFor(500, CONTINENTS['north-america'].decayKm)).toBeGreaterThan(pointsFor(500, CONTINENTS.europe.decayKm))

@@ -2,7 +2,7 @@ import '@fontsource-variable/figtree'
 import '@fontsource/alfa-slab-one/latin.css'
 import '@fontsource/alfa-slab-one/latin-ext.css'
 import './style.css'
-import { hasBeer } from './beers'
+import { beers, hasBeer, photoUrl } from './beers'
 import { loadGame, saveGame } from './storage'
 import { showHome } from './home'
 import { showGame } from './play'
@@ -22,3 +22,11 @@ function play(game: Game) {
 }
 
 home()
+
+/** The installed app fetches all photos in the background, so photo games work offline too. */
+async function savePhotos() {
+  if (!matchMedia('(display-mode: standalone)').matches || !navigator.onLine) return
+  await navigator.serviceWorker?.ready
+  for (const beer of beers) if (beer.photo) await fetch(photoUrl(beer.photo.file)).catch(() => {})
+}
+window.addEventListener('load', () => setTimeout(savePhotos, 4000))

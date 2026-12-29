@@ -31,13 +31,17 @@ export const loadGame = () => {
   if (game?.version !== 1) return null
   // Games saved before continents existed were all played in Europe.
   game.settings.continents ??= ['europe']
+  game.settings.show ??= 'photos'
   return game
 }
 export const saveGame = (game: Game | null) => write('game', game)
 
 export const loadSetup = () => {
   const setup = read<Setup>('setup')
-  if (setup) setup.settings.continents ??= ['europe']
+  if (setup) {
+    setup.settings.continents ??= ['europe']
+    setup.settings.show ??= 'photos'
+  }
   return setup
 }
 export const saveSetup = (setup: Setup) => write('setup', setup)
