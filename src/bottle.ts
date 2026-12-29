@@ -37,7 +37,7 @@ export function bottleSvg(beer: Beer): string {
   const [glass, shade, light] = GLASS[(h >>> 4) % GLASS.length]
   const lines = wrap(beer.name)
   const longest = Math.max(...lines.map((l) => l.length))
-  const size = Math.min(30, 142 / (longest * 0.68), 96 / lines.length)
+  const size = Math.min(30, 142 / (longest * 0.76), 96 / lines.length)
   const top = 312 - ((lines.length - 1) * size * 1.12) / 2
   const text = lines
     .map((l, i) => `<text x="120" y="${(top + i * size * 1.12).toFixed(1)}">${esc(l)}</text>`)

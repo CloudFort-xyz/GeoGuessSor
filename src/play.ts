@@ -180,7 +180,6 @@ export async function showGame(app: HTMLElement, start: Game, nav: Nav) {
     const row = game.guesses[game.round]
     const home = beer.locations[0]
     drawBeer(beer)
-    map?.reveal(beer, game.players, row, letters)
     const last = game.round + 1 === game.beerIds.length
     const others = beer.locations.slice(1).map((l) => l.town)
     const alsoCounts = others.length ? ` Also accepted: ${others.join(', ')}.` : ''
@@ -203,6 +202,7 @@ export async function showGame(app: HTMLElement, start: Game, nav: Nav) {
         ? `<p class="credit">Photo: ${source ? `<a href="${esc(source)}" target="_blank" rel="noopener">${esc(photo.credit)}</a>` : esc(photo.credit)}, ${esc(photo.licence)}</p>`
         : ''
     }<button type="button" class="primary" id="next">${last ? 'See final result' : 'Next beer'}</button></div>`
+    map?.reveal(beer, game.players, row, letters)
     const next = $('#next')
     next.addEventListener('click', () => set(nextRound(game)))
     next.focus({ preventScroll: true })

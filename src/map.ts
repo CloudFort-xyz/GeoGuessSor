@@ -166,6 +166,8 @@ export class GameMap {
   /** Empty map, not accepting pins: used while the device changes hands. */
   idle() {
     this.clear()
+    // The layout may have just changed, and fitting to a stale size cuts Europe off.
+    this.map.invalidateSize({ pan: false })
     this.map.fitBounds(EUROPE, { animate: false })
   }
 
@@ -178,6 +180,7 @@ export class GameMap {
 
   reveal(beer: Beer, players: Player[], guesses: (Guess | null)[], initials: string[]) {
     this.clear()
+    this.map.invalidateSize({ pan: false })
     const seen: L.LatLngExpression[] = []
     beer.locations.forEach((loc, i) => {
       const used = i === 0 || guesses.some((g) => g?.point && g.nearest === i)
