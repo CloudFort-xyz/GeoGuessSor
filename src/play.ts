@@ -16,7 +16,7 @@ import { addRecent, loadBest, loadRecent, saveBest, saveGame } from './storage'
 import type { Beer, Game, Point } from './types'
 
 interface Nav {
-  home: () => void
+  home: (step?: 'beers') => void
   play: (game: Game) => void
 }
 
@@ -41,6 +41,7 @@ export async function showGame(app: HTMLElement, start: Game, nav: Nav) {
   const letters = initials(game)
 
   app.className = 'play'
+  delete app.dataset.step
   app.innerHTML = `
 <header class="bar">
   <button type="button" id="quit" aria-label="Leave game">×</button>
@@ -265,7 +266,7 @@ ${
       .querySelectorAll('.recap img')
       .forEach((img) => img.addEventListener('error', () => img.remove()))
     window.scrollTo(0, 0)
-    app.querySelector('#home')!.addEventListener('click', nav.home)
+    app.querySelector('#home')!.addEventListener('click', () => nav.home('beers'))
     app.querySelector('#again')!.addEventListener('click', () => {
       const ids = pickBeers(beers, finished.settings, loadRecent())
       addRecent(ids)

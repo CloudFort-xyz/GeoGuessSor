@@ -24,7 +24,15 @@ const radios = (name: string, legend: string, options: [number, string][], value
   )
   .join('')}</div></fieldset>`
 
-export function showHome(app: HTMLElement, saved: Game | null, play: (game: Game) => void) {
+/** The start screen comes in steps, so that each one fits any screen without scrolling. */
+export type Step = 'title' | 'players' | 'beers' | 'rules'
+
+export function showHome(
+  app: HTMLElement,
+  saved: Game | null,
+  play: (game: Game) => void,
+  start: Step = 'title',
+) {
   const setup: Setup = structuredClone(loadSetup() ?? DEFAULTS)
   setup.settings.continents = setup.settings.continents.filter((c) => available.includes(c))
   if (!setup.settings.continents.length) setup.settings.continents = available.slice(0, 1)
@@ -57,56 +65,93 @@ export function showHome(app: HTMLElement, saved: Game | null, play: (game: Game
     .map((x, i) => `<i style="left:${x}%;--s:${7 + ((i * 5) % 11)}px;--d:${7 + ((i * 3) % 6)}s;--w:${-i * 1.7}s"></i>`)
     .join('')}</div>
 <main>
-  ${
-    saved
-      ? `<section class="resume"><p>Game in progress: round ${saved.round + 1} of ${saved.beerIds.length}${
-          saved.players.length > 1 ? `, ${saved.players.length} players` : ''
-        }</p><button type="button" id="resume">Continue</button></section>`
-      : ''
-  }
-  <form class="setup" autocomplete="off">
-    <fieldset class="mode"><legend class="sr">Mode</legend>
-      <label><input type="radio" name="mode" value="solo" ${setup.mode === 'solo' ? 'checked' : ''}><span>Single player</span></label>
-      <label><input type="radio" name="mode" value="hotseat" ${setup.mode === 'hotseat' ? 'checked' : ''}><span>Hot seat</span></label>
-    </fieldset>
-    <section id="players" aria-label="Players"></section>
-    ${
-      available.length > 1
-        ? `<fieldset><legend>Continents</legend><div class="choices">${available
-            .map(
-              (c) =>
-                `<label><input type="checkbox" name="continent" value="${c}" ${setup.settings.continents.includes(c) ? 'checked' : ''}><span>${CONTINENTS[c].name}</span></label>`,
-            )
-            .join('')}</div></fieldset>`
-        : ''
-    }
-    <fieldset><legend>Show beers as</legend><div class="choices">
-      <label><input type="radio" name="show" value="photos" ${setup.settings.show === 'photos' ? 'checked' : ''}><span>Photos</span></label>
-      <label><input type="radio" name="show" value="blurred" ${setup.settings.show === 'blurred' ? 'checked' : ''}><span>Blurred</span></label>
-      <label><input type="radio" name="show" value="names" ${setup.settings.show === 'names' ? 'checked' : ''}><span>Name only</span></label>
-    </div><p class="hint" id="show-hint"></p></fieldset>
-    ${radios('rounds', 'Beers', [[3, '3'], [5, '5'], [10, '10']], setup.settings.rounds)}
-    ${radios('timer', 'Time per guess', [[0, 'No limit'], [30, '30 s'], [60, '60 s']], setup.settings.timer)}
-    <fieldset><legend>Which beers</legend><div class="choices">${LEVELS.map(
-      (l) =>
-        `<label><input type="checkbox" name="level" value="${l}" ${setup.settings.levels.includes(l) ? 'checked' : ''}><span>${LEVEL_NAMES[l]}</span></label>`,
-    ).join('')}</div><p class="hint" id="hint"></p></fieldset>
-    <label class="switch"><input type="checkbox" name="labels" ${setup.settings.labels ? 'checked' : ''}> Show country and town names on the map</label>
-    <button class="primary" id="start">Start game</button>
-    <p class="count" id="count" role="status"></p>
-    <p class="best" ${best ? '' : 'hidden'}>Your best single player score: ${Math.round(best * 100)}%</p>
+  <form class="card" autocomplete="off">
+    <section data-step="title">
+      ${
+        saved
+          ? `<button type="button" class="resume" id="resume">Continue your game<small>Beer ${saved.round + 1} of ${saved.beerIds.length}${
+              saved.players.length > 1 ? `, ${saved.players.length} players` : ''
+            }</small></button>`
+          : ''
+      }
+      <button type="button" class="primary" data-mode="solo">Single player${best ? `<small>Your best score: ${Math.round(best * 100)}%</small>` : ''}</button>
+      <button type="button" class="primary" data-mode="hotseat">Hot seat<small>2 to 4 players, one device</small></button>
+      <button type="button" class="plain" id="about">About the data</button>
+    </section>
+
+    <section data-step="players">
+      <header><button type="button" class="back" aria-label="Back">‹</button><h2 tabindex="-1">Who is playing?</h2></header>
+      <div id="players"></div>
+      <p class="hint">Everyone guesses the same beer, then passes the device on.</p>
+      <button type="button" class="primary" id="to-beers">Next</button>
+    </section>
+
+    <section data-step="beers">
+      <header><button type="button" class="back" aria-label="Back">‹</button><h2 tabindex="-1">Pick your beers</h2></header>
+      <div class="groups">
+      ${
+        available.length > 1
+          ? `<fieldset><legend>Continents</legend><div class="choices">${available
+              .map(
+                (c) =>
+                  `<label><input type="checkbox" name="continent" value="${c}"><span>${CONTINENTS[c].name}</span></label>`,
+              )
+              .join('')}</div></fieldset>`
+          : ''
+      }
+      <fieldset><legend>Show beers as</legend><div class="choices">${(
+        [
+          ['photos', 'Photos'],
+          ['blurred', 'Blurred'],
+          ['names', 'Name only'],
+        ] as const
+      )
+        .map(
+          ([v, text]) =>
+            `<label><input type="radio" name="show" value="${v}" ${setup.settings.show === v ? 'checked' : ''}><span>${text}</span></label>`,
+        )
+        .join('')}</div></fieldset>
+      <fieldset><legend>How well known</legend><div class="choices">${LEVELS.map(
+        (l) => `<label><input type="checkbox" name="level" value="${l}"><span>${LEVEL_NAMES[l]}</span></label>`,
+      ).join('')}</div></fieldset>
+      <button type="button" class="rules" id="to-rules"><span id="summary"></span><b>Change</b></button>
+      </div>
+      <p class="hint" id="hint" role="status"></p>
+      <button class="primary" id="start">Start game</button>
+    </section>
+
+    <section data-step="rules">
+      <header><button type="button" class="back" aria-label="Back">‹</button><h2 tabindex="-1">Game length</h2></header>
+      <div class="groups">
+      ${radios('rounds', 'Beers', [[3, '3'], [5, '5'], [10, '10']], setup.settings.rounds)}
+      ${radios('timer', 'Time per guess', [[0, 'No limit'], [30, '30 s'], [60, '60 s']], setup.settings.timer)}
+      <label class="switch"><input type="checkbox" name="labels" ${setup.settings.labels ? 'checked' : ''}> Show place names on the map</label>
+      </div>
+      <button type="button" class="primary" id="done">Done</button>
+    </section>
   </form>
-  <details class="about"><summary>About the data</summary>
-    <p>${beers.length} beers from ${new Set(beers.map((b) => b.country)).size} countries. The answer is the beer's home brewery. If a beer has moved, its newer brewery can count too.</p>
-    <p>Map: <a href="https://www.naturalearthdata.com/">Natural Earth</a>. Brewery locations: <a href="https://www.openbrewerydb.org/">Open Brewery DB</a> and <a href="https://www.geonames.org/">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Photos: <a href="https://world.openfoodfacts.org/">Open Food Facts</a> contributors, credited after each guess. Beer names and labels belong to their owners. This is a fan project with no link to the breweries.</p>
-  </details>
-</main>`
+</main>
+<dialog class="about"><h2>About the data</h2>
+  <p>${beers.length} beers from ${new Set(beers.map((b) => b.country)).size} countries. The answer is the beer's home brewery. If a beer has moved, its newer brewery can count too.</p>
+  <p>Map: <a href="https://www.naturalearthdata.com/">Natural Earth</a>. Brewery locations: <a href="https://www.openbrewerydb.org/">Open Brewery DB</a> and <a href="https://www.geonames.org/">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Photos: <a href="https://world.openfoodfacts.org/">Open Food Facts</a> contributors, credited after each guess.</p>
+  <p>Beer names and labels belong to their owners. This is a fan project with no link to the breweries.</p>
+  <button type="button">Close</button>
+</dialog>`
 
   const form = app.querySelector('form')!
   const playersEl = app.querySelector<HTMLElement>('#players')!
 
+  let step: Step = start
+  function go(to: Step, focus = true) {
+    step = to
+    app.dataset.step = to
+    for (const el of form.querySelectorAll<HTMLElement>('[data-step]')) el.hidden = el.dataset.step !== to
+    if (focus) form.querySelector<HTMLElement>(`[data-step=${to}] h2`)?.focus()
+  }
+  const back = () =>
+    go(step === 'rules' ? 'beers' : step === 'beers' && setup.mode === 'hotseat' ? 'players' : 'title')
+
   function drawPlayers() {
-    playersEl.hidden = setup.mode === 'solo'
     playersEl.innerHTML = `<ul>${setup.names
       .map(
         (name, i) => `<li><i style="background:${COLOURS[i]}">${i + 1}</i>
@@ -114,8 +159,7 @@ export function showHome(app: HTMLElement, saved: Game | null, play: (game: Game
         ${setup.names.length > 2 ? `<button type="button" class="remove" data-remove="${i}" aria-label="Remove player ${i + 1}">×</button>` : ''}</li>`,
       )
       .join('')}</ul>
-      ${setup.names.length < 4 ? '<button type="button" class="add" id="add">Add a player</button>' : ''}
-      <p>Everyone guesses the same beer, then passes the device on.</p>`
+      ${setup.names.length < 4 ? '<button type="button" class="add" id="add">Add a player</button>' : ''}`
   }
   drawPlayers()
 
@@ -149,20 +193,21 @@ export function showHome(app: HTMLElement, saved: Game | null, play: (game: Game
     show('level', settings.levels, canLevels)
     const noContinent = available.filter((c) => !canContinents.includes(c))
     const empty = LEVELS.filter((l) => !canLevels.includes(l))
-    app.querySelector('#show-hint')!.textContent =
-      settings.show === 'blurred' ? 'You can unblur a photo, but that guess then earns half the points.' : ''
     const missing = [
       ...noContinent.map((c) => CONTINENTS[c].name),
       ...empty.map((l) => LEVEL_NAMES[l]),
     ]
-    app.querySelector('#hint')!.textContent =
-      missing.length && settings.show !== 'names'
-        ? `No photos yet: ${missing.join(', ')}. Play those with "Name only".`
-        : ''
     const n = matching(beers, settings).length
     app.querySelector<HTMLButtonElement>('#start')!.disabled = n === 0
-    app.querySelector('#count')!.textContent =
-      n === 0 ? 'No beers match these choices.' : n < settings.rounds ? `Only ${n} beers match these choices.` : ''
+    app.querySelector('#hint')!.textContent = [
+      settings.show === 'blurred' && 'Unblurring a photo halves the points for that guess.',
+      settings.show !== 'names' && missing.length && `No photos yet: ${missing.join(', ')}.`,
+      n === 0 ? 'No beers match these choices.' : n < settings.rounds && `Only ${n} beers match these choices.`,
+    ]
+      .filter(Boolean)
+      .join(' ')
+    app.querySelector('#summary')!.textContent =
+      `${settings.rounds} beers, ${settings.timer ? `${settings.timer} s per guess` : 'no time limit'}`
   }
   drawCount()
 
@@ -180,10 +225,8 @@ export function showHome(app: HTMLElement, saved: Game | null, play: (game: Game
   })
   form.addEventListener('change', (e) => {
     const input = e.target as HTMLInputElement
-    if (input.name === 'mode') {
-      setup.mode = input.value as Setup['mode']
-      drawPlayers()
-    } else if (input.name === 'rounds' || input.name === 'timer') {
+    if (!input.name) return
+    if (input.name === 'rounds' || input.name === 'timer') {
       setup.settings[input.name] = Number(input.value)
     } else if (input.name === 'show') {
       setup.settings.show = input.value as Setup['settings']['show']
@@ -204,8 +247,25 @@ export function showHome(app: HTMLElement, saved: Game | null, play: (game: Game
     }
     drawCount()
   })
+  form.addEventListener('click', (e) => {
+    const button = (e.target as Element).closest('button')
+    if (!button) return
+    if (button.dataset.mode) {
+      setup.mode = button.dataset.mode as Setup['mode']
+      go(setup.mode === 'hotseat' ? 'players' : 'beers')
+    } else if (button.classList.contains('back')) back()
+    else if (button.id === 'to-beers' || button.id === 'done') go('beers')
+    else if (button.id === 'to-rules') go('rules')
+    else if (button.id === 'resume') play(saved!)
+    else if (button.id === 'about') about.showModal()
+  })
+  const about = app.querySelector<HTMLDialogElement>('dialog.about')!
+  about.querySelector('button')!.addEventListener('click', () => about.close())
+
   form.addEventListener('submit', (e) => {
     e.preventDefault()
+    // Enter in a name field moves on instead of starting the game.
+    if (step !== 'beers') return go('beers')
     saveSetup(setup)
     const names = setup.mode === 'solo' ? ['You'] : setup.names
     const players = names.map((name, i) => ({ name: name.trim() || `Player ${i + 1}`, colour: COLOURS[i] }))
@@ -214,5 +274,5 @@ export function showHome(app: HTMLElement, saved: Game | null, play: (game: Game
     addRecent(ids)
     play(newGame(players, settings, ids))
   })
-  app.querySelector('#resume')?.addEventListener('click', () => play(saved!))
+  go(start, false)
 }
