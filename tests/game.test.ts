@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { existsSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { beers } from '../src/beers'
 import { CONTINENTS } from '../src/continents'
 import {
@@ -135,7 +136,11 @@ describe('beer data', () => {
         expect(l.lon, b.name).toSatisfy((v: number) => v > west && v < east)
         expect(l.town, b.name).toBeTruthy()
       }
-      if (b.photo) expect(existsSync(`public/photos/${b.photo.file}`), b.name).toBe(true)
+      if (b.photo) {
+        // Cached photos are never fetched again, so the name has to change with the content.
+        const hash = createHash('sha256').update(readFileSync(`public/photos/${b.photo.file}`)).digest('hex')
+        expect(b.photo.file, b.name).toBe(`${b.id}-${hash.slice(0, 8)}.jpg`)
+      }
       if (b.photo) for (const k of ['file', 'credit', 'licence', 'source'] as const) expect(b.photo[k], b.name).toBeTruthy()
     }
   })

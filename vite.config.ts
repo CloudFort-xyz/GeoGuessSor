@@ -29,7 +29,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,json,woff2,png,svg}'],
-        // Photos are cached as they are seen, to keep the install small.
+        // Photos are cached as they are seen, to keep the install small. Their names
+        // carry a fingerprint of the content, so a replaced photo is always fetched.
         maximumFileSizeToCacheInBytes: 4_000_000,
         globIgnores: ['photos/**'],
         runtimeCaching: [

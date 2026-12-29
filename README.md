@@ -26,7 +26,7 @@ Every push to `main` is tested and deployed to GitHub Pages by `.github/workflow
   "continent": "europe",
   "difficulty": "easy",
   "note": "Shown after the guess.",
-  "photo": { "file": "carlsberg.jpg", "credit": "Name", "licence": "CC BY-SA 3.0", "licenceUrl": "https://…", "source": "https://…", "changes": "resized" },
+  "photo": { "file": "carlsberg-1a2b3c4d.jpg", "credit": "Name", "licence": "CC BY-SA 3.0", "licenceUrl": "https://…", "source": "https://…", "changes": "resized" },
   "locations": [
     { "lat": 55.67594, "lon": 12.56553, "town": "Copenhagen" },
     { "lat": 55.55, "lon": 9.73, "town": "Fredericia" }
@@ -36,7 +36,7 @@ Every push to `main` is tested and deployed to GitHub Pages by `.github/workflow
 
 - `locations` lists every accepted answer, the original home first. A guess is scored against the closest one.
 - `continent` is `europe` or `north-america`. The start screen offers every continent that has beers. New ones go in `src/continents.ts`.
-- `photo` is optional. The file goes in `public/photos/`. Beers without a photo only appear in "Name only" games. Photos keep their own licences, given with each record.
+- `photo` is optional. The file goes in `public/photos/`, and its name ends in a fingerprint of its content, so players who have the old photo cached get the new one. The import script does this. Beers without a photo only appear in "Name only" games. Photos keep their own licences, given with each record.
 - `node scripts/import-beers.mjs <folder> <continent>` replaces one continent's beers and photos with a prepared `beers.json` and `images/` folder.
 
 ## Scoring

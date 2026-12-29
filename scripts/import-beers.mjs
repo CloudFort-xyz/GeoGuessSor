@@ -1,5 +1,6 @@
 // Replaces one continent's beers and photos with a prepared batch.
 //   node scripts/import-beers.mjs <folder with beers.json and images/> <continent>
+import { createHash } from 'node:crypto'
 import { copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
@@ -11,6 +12,9 @@ if (!folder || !['europe', 'north-america'].includes(continent)) {
 const root = join(import.meta.dirname, '..')
 const target = join(root, 'data/beers.json')
 const photos = join(root, 'public/photos')
+
+/** Photos are cached for good on players' devices, so a changed photo needs a new name. */
+const fingerprint = (file) => createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 8)
 
 const incoming = JSON.parse(readFileSync(join(folder, 'beers.json'), 'utf8'))
 const current = JSON.parse(readFileSync(target, 'utf8'))
@@ -34,7 +38,7 @@ const beers = incoming.map((b) => {
     ...(b.note && { note: b.note }),
     ...(image && {
       photo: {
-        file: `${b.id}.jpg`,
+        file: `${b.id}-${fingerprint(image)}.jpg`,
         credit: b.photo.credit,
         licence: b.photo.licence,
         licenceUrl: b.photo.licenceUrl,
