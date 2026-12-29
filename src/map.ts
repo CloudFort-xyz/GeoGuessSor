@@ -177,6 +177,9 @@ export class GameMap {
   /** Empty map, not accepting pins: used while the device changes hands. */
   idle() {
     this.clear()
+    // A quick player can leave the result while it is still zooming in. Finish that zoom now,
+    // or it would end after this and move the map back to the last beer.
+    ;(this.map as unknown as { _onZoomTransitionEnd(): void })._onZoomTransitionEnd()
     // The layout may have just changed, and fitting to a stale size cuts the view off.
     this.map.invalidateSize({ pan: false })
     this.map.fitBounds(this.view, { animate: false })

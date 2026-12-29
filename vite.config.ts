@@ -37,7 +37,7 @@ export default defineConfig({
           {
             urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.includes('/photos/'),
             handler: 'CacheFirst',
-            options: { cacheName: 'beer-photos', expiration: { maxEntries: 400 } },
+            options: { cacheName: 'beer-photos', expiration: { maxEntries: 1500 } },
           },
         ],
       },
