@@ -13,7 +13,7 @@ export default defineConfig({
         id: './',
         name: 'GeoGuessSör',
         short_name: 'GeoGuessSör',
-        description: 'See a beer, guess where in Europe it was brewed.',
+        description: 'See a beer, guess where it was brewed.',
         lang: 'en',
         start_url: './',
         scope: './',
@@ -30,6 +30,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,json,woff2,png,svg}'],
         // Photos are cached as they are seen, to keep the install small.
+        maximumFileSizeToCacheInBytes: 4_000_000,
         globIgnores: ['photos/**'],
         runtimeCaching: [
           {

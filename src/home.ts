@@ -1,9 +1,10 @@
-import { beers } from './beers'
+import { available, beers } from './beers'
+import { CONTINENTS } from './continents'
 import { EUROPE_PATH } from './europe'
-import { newGame, pickBeers } from './game'
+import { matching, newGame, pickBeers } from './game'
 import { esc } from './html'
 import { addRecent, loadBest, loadRecent, loadSetup, saveSetup, type Setup } from './storage'
-import type { Difficulty, Game } from './types'
+import type { Continent, Difficulty, Game } from './types'
 
 export const COLOURS = ['#c8202f', '#1f5fbf', '#0b7a4b', '#7b3fa0']
 const LEVELS: Difficulty[] = ['easy', 'medium', 'hard']
@@ -12,7 +13,7 @@ const LEVEL_NAMES = { easy: 'Famous', medium: 'Known', hard: 'Obscure' }
 const DEFAULTS: Setup = {
   mode: 'solo',
   names: ['', ''],
-  settings: { rounds: 5, timer: 0, levels: ['easy', 'medium'], labels: true },
+  settings: { rounds: 5, timer: 0, levels: ['easy'], continents: ['europe'], labels: true },
 }
 
 const radios = (name: string, legend: string, options: [number, string][], value: number) => `
@@ -25,13 +26,15 @@ const radios = (name: string, legend: string, options: [number, string][], value
 
 export function showHome(app: HTMLElement, saved: Game | null, play: (game: Game) => void) {
   const setup: Setup = structuredClone(loadSetup() ?? DEFAULTS)
+  setup.settings.continents = setup.settings.continents.filter((c) => available.includes(c))
+  if (!setup.settings.continents.length) setup.settings.continents = available.slice(0, 1)
   const best = loadBest()
 
   app.className = 'home'
   app.innerHTML = `
 <header class="foam">
   <h1>GeoGuessSör</h1>
-  <p>See a beer. Guess where in Europe it was brewed.</p>
+  <p>See a beer. Guess where it was brewed.</p>
   <svg class="drip" viewBox="0 0 1200 70" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0h1200v22c-22 30-70 30-92 2-20 44-92 46-114 2-18 22-58 22-74 0-16 40-96 58-124 6-24 18-62 16-82-6-20 34-86 36-110 4-18 38-104 48-130 2-26 26-72 20-90-4-18 30-82 34-106 2-20 42-104 40-124-2-18 20-56 18-72-2-20 28-62 26-82-4z"/></svg>
 </header>
 <svg class="europe" viewBox="0 0 900 862" aria-hidden="true">
@@ -67,6 +70,16 @@ export function showHome(app: HTMLElement, saved: Game | null, play: (game: Game
       <label><input type="radio" name="mode" value="hotseat" ${setup.mode === 'hotseat' ? 'checked' : ''}><span>Hot seat</span></label>
     </fieldset>
     <section id="players" aria-label="Players"></section>
+    ${
+      available.length > 1
+        ? `<fieldset><legend>Continents</legend><div class="choices">${available
+            .map(
+              (c) =>
+                `<label><input type="checkbox" name="continent" value="${c}" ${setup.settings.continents.includes(c) ? 'checked' : ''}><span>${CONTINENTS[c].name}</span></label>`,
+            )
+            .join('')}</div></fieldset>`
+        : ''
+    }
     ${radios('rounds', 'Beers', [[3, '3'], [5, '5'], [10, '10']], setup.settings.rounds)}
     ${radios('timer', 'Time per guess', [[0, 'No limit'], [30, '30 s'], [60, '60 s']], setup.settings.timer)}
     <fieldset><legend>Which beers</legend><div class="choices">${LEVELS.map(
@@ -75,11 +88,12 @@ export function showHome(app: HTMLElement, saved: Game | null, play: (game: Game
     ).join('')}</div></fieldset>
     <label class="switch"><input type="checkbox" name="labels" ${setup.settings.labels ? 'checked' : ''}> Show country and town names on the map</label>
     <button class="primary" id="start">Start game</button>
+    <p class="count" id="count" role="status"></p>
     <p class="best" ${best ? '' : 'hidden'}>Your best single player score: ${Math.round(best * 100)}%</p>
   </form>
   <details class="about"><summary>About the data</summary>
     <p>${beers.length} beers from ${new Set(beers.map((b) => b.country)).size} countries. The answer is the beer's home brewery. If a beer has moved, its newer brewery can count too.</p>
-    <p>Map: <a href="https://www.naturalearthdata.com/">Natural Earth</a>. Brewery locations: <a href="https://www.openbrewerydb.org/">Open Brewery DB</a> and <a href="https://www.geonames.org/">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Photo credits appear after each guess. Beer names and labels belong to their owners. This is a fan project with no link to the breweries.</p>
+    <p>Map: <a href="https://www.naturalearthdata.com/">Natural Earth</a>. Brewery locations: <a href="https://www.openbrewerydb.org/">Open Brewery DB</a> and <a href="https://www.geonames.org/">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Photos: <a href="https://world.openfoodfacts.org/">Open Food Facts</a> contributors, credited after each guess. Beer names and labels belong to their owners. This is a fan project with no link to the breweries.</p>
   </details>
 </main>`
 
@@ -99,6 +113,14 @@ export function showHome(app: HTMLElement, saved: Game | null, play: (game: Game
       <p>Everyone guesses the same beer, then passes the device on.</p>`
   }
   drawPlayers()
+
+  function drawCount() {
+    const n = matching(beers, setup.settings).length
+    app.querySelector<HTMLButtonElement>('#start')!.disabled = n === 0
+    app.querySelector('#count')!.textContent =
+      n === 0 ? 'No beers match. Pick another level.' : n < setup.settings.rounds ? `Only ${n} beers match these choices.` : ''
+  }
+  drawCount()
 
   playersEl.addEventListener('input', (e) => {
     const input = e.target as HTMLInputElement
@@ -121,12 +143,14 @@ export function showHome(app: HTMLElement, saved: Game | null, play: (game: Game
       setup.settings[input.name] = Number(input.value)
     } else if (input.name === 'labels') {
       setup.settings.labels = input.checked
-    } else if (input.name === 'level') {
-      const chosen = [...form.querySelectorAll<HTMLInputElement>('[name=level]:checked')]
-      // At least one level has to stay on.
+    } else if (input.name === 'level' || input.name === 'continent') {
+      const chosen = [...form.querySelectorAll<HTMLInputElement>(`[name=${input.name}]:checked`)].map((c) => c.value)
+      // At least one has to stay on.
       if (!chosen.length) input.checked = true
-      else setup.settings.levels = chosen.map((c) => c.value as Difficulty)
+      else if (input.name === 'level') setup.settings.levels = chosen as Difficulty[]
+      else setup.settings.continents = chosen as Continent[]
     }
+    drawCount()
   })
   form.addEventListener('submit', (e) => {
     e.preventDefault()

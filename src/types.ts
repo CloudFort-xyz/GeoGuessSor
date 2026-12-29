@@ -1,4 +1,5 @@
 export type Difficulty = 'easy' | 'medium' | 'hard'
+export type Continent = 'europe' | 'north-america'
 
 /** An accepted answer. The first location of a beer is its original home. */
 export interface BeerLocation {
@@ -13,7 +14,10 @@ export interface Photo {
   file: string
   credit: string
   licence: string
+  licenceUrl?: string
   source: string
+  /** What was done to the original, e.g. "resized, cropped" */
+  changes?: string
 }
 
 export interface Beer {
@@ -21,6 +25,7 @@ export interface Beer {
   name: string
   brewery: string
   country: string
+  continent: Continent
   difficulty: Difficulty
   note?: string
   photo?: Photo
@@ -51,6 +56,7 @@ export interface Settings {
   /** Seconds per guess, 0 for no limit */
   timer: number
   levels: Difficulty[]
+  continents: Continent[]
   labels: boolean
 }
 

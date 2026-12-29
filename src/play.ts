@@ -11,7 +11,7 @@ import {
   submitGuess,
   totals,
 } from './game'
-import { distance, esc, number, safeUrl } from './html'
+import { distance, esc, number, pointsWord, safeUrl } from './html'
 import { GameMap, loadMapData } from './map'
 import { addRecent, loadBest, loadRecent, saveBest, saveGame } from './storage'
 import type { Beer, Game, Point } from './types'
@@ -50,7 +50,7 @@ export async function showGame(app: HTMLElement, start: Game, nav: Nav) {
   <p id="score"></p>
 </header>
 <section class="beer" aria-label="Beer"></section>
-<div class="map-wrap"><div id="map" tabindex="0" aria-label="Map of Europe. Click to place your pin, or press Enter to place it in the middle."></div></div>
+<div class="map-wrap"><div id="map" tabindex="0" aria-label="Map. Click to place your pin, or press Enter to place it in the middle."></div></div>
 <section class="panel" aria-live="polite"></section>
 <dialog class="zoom"><button type="button" aria-label="Close photo">×</button><div></div></dialog>
 <dialog class="leave"><h2>Leave this game?</h2><p>It is saved on this device, so you can continue from the start screen.</p><div><button type="button" value="stay">Keep playing</button><button type="button" value="go">Leave</button></div></dialog>`
@@ -140,7 +140,7 @@ export async function showGame(app: HTMLElement, start: Game, nav: Nav) {
   function draw() {
     app.dataset.phase = game.phase
     $('#round').textContent = `Beer ${game.round + 1} of ${game.beerIds.length}`
-    $('#score').textContent = solo ? `${number(totals(game)[0])} points` : ''
+    $('#score').textContent = solo ? `${number(totals(game)[0])} ${pointsWord(totals(game)[0])}` : ''
     clock.hidden = true
     pin = null
     if (game.phase === 'handover') drawHandover()
@@ -188,7 +188,7 @@ export async function showGame(app: HTMLElement, start: Game, nav: Nav) {
       .sort((a, b) => b.guess.points - a.guess.points)
     const total = totals(game)
     const result = solo
-      ? `<p class="points"><strong>${number(row[0]!.points)}</strong> points</p><meter min="0" max="${MAX_POINTS}" value="${row[0]!.points}">${row[0]!.points}</meter><p>${row[0]!.km === null ? 'No pin placed in time.' : `Your pin was ${distance(row[0]!.km)} away${row[0]!.nearest ? ` from ${esc(beer.locations[row[0]!.nearest].town)}` : ''}.`}</p>`
+      ? `<p class="points"><strong>${number(row[0]!.points)}</strong> ${pointsWord(row[0]!.points)}</p><meter min="0" max="${MAX_POINTS}" value="${row[0]!.points}">${row[0]!.points}</meter><p>${row[0]!.km === null ? 'No pin placed in time.' : `Your pin was ${distance(row[0]!.km)} away${row[0]!.nearest ? ` from ${esc(beer.locations[row[0]!.nearest].town)}` : ''}.`}</p>`
       : `<ol class="scores">${order
           .map(
             ({ guess, p }) =>
@@ -197,9 +197,10 @@ export async function showGame(app: HTMLElement, start: Game, nav: Nav) {
           .join('')}</ol>`
     const photo = beer.photo
     const source = photo && safeUrl(photo.source)
+    const licence = photo?.licenceUrl && safeUrl(photo.licenceUrl)
     panel.innerHTML = `<div class="reveal"><h2>${esc(home.town)}, ${esc(beer.country)}</h2><p class="brewery-name">${esc(beer.brewery)}</p>${result}${beer.note || alsoCounts ? `<p class="note">${esc((beer.note ?? '') + alsoCounts)}</p>` : ''}${
       photo
-        ? `<p class="credit">Photo: ${source ? `<a href="${esc(source)}" target="_blank" rel="noopener">${esc(photo.credit)}</a>` : esc(photo.credit)}, ${esc(photo.licence)}</p>`
+        ? `<p class="credit">Photo: ${source ? `<a href="${esc(source)}" target="_blank" rel="noopener">${esc(photo.credit)}</a>` : esc(photo.credit)}, ${licence ? `<a href="${esc(licence)}" target="_blank" rel="noopener">${esc(photo.licence)}</a>` : esc(photo.licence)}${photo.changes ? ` (${esc(photo.changes)})` : ''}</p>`
         : ''
     }<button type="button" class="primary" id="next">${last ? 'See final result' : 'Next beer'}</button></div>`
     map?.reveal(beer, game.players, row, letters)
@@ -246,7 +247,7 @@ ${
         ]
           .map(
             (g, p) =>
-              `<span>${solo ? '' : `<i style="background:${finished.players[p].colour}">${esc(letters[p])}</i>`}${number(g!.points)}${solo && g!.km !== null ? ` points, ${distance(g!.km)}` : ''}</span>`,
+              `<span>${solo ? '' : `<i style="background:${finished.players[p].colour}">${esc(letters[p])}</i>`}${number(g!.points)}${solo && g!.km !== null ? ` ${pointsWord(g!.points)}, ${distance(g!.km)}` : ''}</span>`,
           )
           .join('')}</p></div></li>`
       })
@@ -265,7 +266,7 @@ ${
   try {
     const data = await loadMapData()
     if (closed) return
-    map = new GameMap($('#map'), data, game.settings.labels)
+    map = new GameMap($('#map'), data, game.settings.labels, game.settings.continents)
   } catch {
     if (closed) return
     panel.innerHTML =

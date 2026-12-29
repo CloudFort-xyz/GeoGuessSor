@@ -1,11 +1,9 @@
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import type { FeatureCollection } from 'geojson'
-import type { Beer, Guess, Player, Point } from './types'
+import { CONTINENTS } from './continents'
+import type { Beer, Continent, Guess, Player, Point } from './types'
 import { esc } from './html'
-
-const EUROPE = L.latLngBounds([34, -12], [66, 34])
-const LIMITS = L.latLngBounds([24, -34], [76, 62])
 
 interface Place {
   n: string
@@ -13,13 +11,14 @@ interface Place {
   lon: number
   /** Zoom level from which the label appears */
   z: number
-  /** 1 for countries, 0 for towns */
-  c: 0 | 1
+  /** 0 for towns, 1 for countries, 2 for US states and Canadian provinces */
+  c: 0 | 1 | 2
 }
 
 interface MapData {
   countries: FeatureCollection
   lakes: FeatureCollection
+  states: FeatureCollection
   places: Place[]
 }
 
@@ -27,12 +26,12 @@ let cache: Promise<MapData> | null = null
 
 export function loadMapData(): Promise<MapData> {
   cache ??= Promise.all(
-    ['countries', 'lakes', 'places'].map(async (name) => {
+    ['countries', 'lakes', 'states', 'places'].map(async (name) => {
       const res = await fetch(`${import.meta.env.BASE_URL}map/${name}.json`)
       if (!res.ok) throw new Error(`Map file ${name} failed to load (${res.status})`)
       return res.json()
     }),
-  ).then(([countries, lakes, places]) => ({ countries, lakes, places }))
+  ).then(([countries, lakes, states, places]) => ({ countries, lakes, states, places }))
   cache.catch(() => (cache = null))
   return cache
 }
@@ -55,6 +54,7 @@ const brewery = (main: boolean) =>
 
 export class GameMap {
   readonly map: L.Map
+  private readonly view: L.LatLngBounds
   private readonly marks = L.layerGroup()
   private readonly labels = L.layerGroup()
   private pin: L.Marker | null = null
@@ -68,24 +68,33 @@ export class GameMap {
     private readonly el: HTMLElement,
     data: MapData,
     showLabels: boolean,
+    continents: Continent[],
   ) {
+    this.view = continents.reduce(
+      (all, c) => all.extend(CONTINENTS[c].view),
+      L.latLngBounds(CONTINENTS[continents[0]].view),
+    )
     const renderer = L.canvas({ padding: 0.4 })
     this.map = L.map(el, {
       zoomControl: false,
       attributionControl: false,
-      maxBounds: LIMITS,
+      maxBounds: this.view.pad(0.6),
       maxBoundsViscosity: 0.9,
-      minZoom: 2.25,
+      minZoom: 1.25,
       maxZoom: 10,
       zoomSnap: 0.25,
       wheelPxPerZoomLevel: 90,
       renderer,
     })
     L.control.zoom({ position: 'topright' }).addTo(this.map)
-    this.map.fitBounds(EUROPE)
+    this.map.fitBounds(this.view)
     L.geoJSON(data.countries, {
       interactive: false,
       style: { color: '#b08a3e', weight: 1, fillColor: '#fff6dc', fillOpacity: 1 },
+    }).addTo(this.map)
+    L.geoJSON(data.states, {
+      interactive: false,
+      style: { color: '#d8bd82', weight: 1, fill: false },
     }).addTo(this.map)
     L.geoJSON(data.lakes, {
       interactive: false,
@@ -115,7 +124,7 @@ export class GameMap {
     const view = this.map.getBounds().pad(-0.01)
     const taken: [number, number, number, number][] = []
     for (const place of this.places) {
-      if (place.z > zoom || (place.c && zoom > 7.5) || !view.contains([place.lat, place.lon])) continue
+      if (place.z > zoom || (place.c && zoom > 7.5) || (place.c === 1 && place.n === 'United States' && zoom >= 4.5) || !view.contains([place.lat, place.lon])) continue
       const at = this.map.latLngToContainerPoint([place.lat, place.lon])
       const w = place.n.length * (place.c ? 8 : 6.6) + 10
       const box: [number, number, number, number] = place.c
@@ -128,7 +137,7 @@ export class GameMap {
           interactive: false,
           keyboard: false,
           icon: L.divIcon({
-            className: place.c ? 'map-label country' : 'map-label town',
+            className: `map-label ${['town', 'country', 'state'][place.c]}`,
             iconSize: [0, 0],
             html: `<span>${esc(place.n)}</span>`,
           }),
@@ -166,9 +175,9 @@ export class GameMap {
   /** Empty map, not accepting pins: used while the device changes hands. */
   idle() {
     this.clear()
-    // The layout may have just changed, and fitting to a stale size cuts Europe off.
+    // The layout may have just changed, and fitting to a stale size cuts the view off.
     this.map.invalidateSize({ pan: false })
-    this.map.fitBounds(EUROPE, { animate: false })
+    this.map.fitBounds(this.view, { animate: false })
   }
 
   startGuess(player: Player, initial: string, onPin: (p: Point) => void) {

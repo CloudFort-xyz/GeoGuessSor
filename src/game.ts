@@ -1,10 +1,9 @@
+import { CONTINENTS } from './continents'
 import type { Beer, Game, Guess, Player, Point, Settings } from './types'
 
 export const MAX_POINTS = 5000
 /** Many pins are town centres, so anything this close counts as spot on. */
 export const PERFECT_KM = 15
-/** Distance scale of the score curve, tuned for a map of Europe. */
-const DECAY_KM = 600
 
 export function distanceKm(a: Point, b: Point): number {
   const rad = Math.PI / 180
@@ -16,9 +15,9 @@ export function distanceKm(a: Point, b: Point): number {
   return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)))
 }
 
-export function pointsFor(km: number): number {
+export function pointsFor(km: number, decayKm: number): number {
   if (km <= PERFECT_KM) return MAX_POINTS
-  return Math.round(MAX_POINTS * Math.exp(-(km - PERFECT_KM) / DECAY_KM))
+  return Math.round(MAX_POINTS * Math.exp(-(km - PERFECT_KM) / decayKm))
 }
 
 /** Scores against whichever accepted location is closest to the guess. */
@@ -33,7 +32,7 @@ export function scoreGuess(beer: Beer, point: Point | null): Guess {
       nearest = i
     }
   })
-  return { point, km, points: pointsFor(km), nearest }
+  return { point, km, points: pointsFor(km, CONTINENTS[beer.continent].decayKm), nearest }
 }
 
 export function shuffle<T>(items: T[], random: () => number = Math.random): T[] {
@@ -45,7 +44,15 @@ export function shuffle<T>(items: T[], random: () => number = Math.random): T[] 
   return out
 }
 
-/** Random beers at the chosen levels; ones in `recent` only fill up a short list. */
+export const matching = (beers: Beer[], settings: Settings): Beer[] =>
+  beers.filter(
+    (b) => settings.levels.includes(b.difficulty) && settings.continents.includes(b.continent),
+  )
+
+/**
+ * Random beers at the chosen levels; ones in `recent` only fill up a short list.
+ * Chosen continents take turns, so a large pack doesn't crowd out a small one.
+ */
 export function pickBeers(
   beers: Beer[],
   settings: Settings,
@@ -53,13 +60,17 @@ export function pickBeers(
   random: () => number = Math.random,
 ): string[] {
   const seen = new Set(recent)
-  const pool = shuffle(
-    beers.filter((b) => settings.levels.includes(b.difficulty)),
-    random,
-  )
-  const fresh = pool.filter((b) => !seen.has(b.id))
-  const stale = pool.filter((b) => seen.has(b.id))
-  return [...fresh, ...stale].slice(0, settings.rounds).map((b) => b.id)
+  const pool = shuffle(matching(beers, settings), random)
+  const packs = shuffle(settings.continents, random).map((c) => {
+    const pack = pool.filter((b) => b.continent === c)
+    return [...pack.filter((b) => !seen.has(b.id)), ...pack.filter((b) => seen.has(b.id))]
+  })
+  const picked: Beer[] = []
+  for (let i = 0; picked.length < settings.rounds && packs.some((p) => i < p.length); i++) {
+    for (const pack of packs) if (i < pack.length) picked.push(pack[i])
+  }
+  // Shuffled again so the continents don't simply alternate.
+  return shuffle(picked.slice(0, settings.rounds), random).map((b) => b.id)
 }
 
 export function newGame(players: Player[], settings: Settings, beerIds: string[]): Game {

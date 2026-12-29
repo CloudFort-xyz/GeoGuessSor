@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { existsSync } from 'node:fs'
 import { beers } from '../src/beers'
+import { CONTINENTS } from '../src/continents'
 import {
   currentPlayer,
   distanceKm,
@@ -15,7 +17,7 @@ import {
 } from '../src/game'
 import type { Beer, Guess, Settings } from '../src/types'
 
-const settings: Settings = { rounds: 3, timer: 0, levels: ['easy', 'medium', 'hard'], labels: true }
+const settings: Settings = { rounds: 3, timer: 0, levels: ['easy', 'medium', 'hard'], continents: ['europe'], labels: true }
 const guess = (points: number): Guess => ({ point: { lat: 50, lon: 10 }, km: 1, points, nearest: 0 })
 const players = ['A', 'B', 'C'].map((name) => ({ name, colour: '#000' }))
 
@@ -25,13 +27,14 @@ describe('scoring', () => {
     expect(distanceKm({ lat: 47.498, lon: 19.04 }, { lat: 48.208, lon: 16.372 })).toBeCloseTo(214, -1)
   })
   it('gives full points nearby and fewer further away', () => {
-    expect(pointsFor(0)).toBe(MAX_POINTS)
-    expect(pointsFor(15)).toBe(MAX_POINTS)
-    expect(pointsFor(300)).toBeGreaterThan(pointsFor(600))
-    expect(pointsFor(5000)).toBeLessThan(5)
+    expect(pointsFor(0, 600)).toBe(MAX_POINTS)
+    expect(pointsFor(15, 600)).toBe(MAX_POINTS)
+    expect(pointsFor(300, 600)).toBeGreaterThan(pointsFor(600, 600))
+    expect(pointsFor(5000, 600)).toBeLessThan(5)
   })
   it('uses the closest accepted location', () => {
     const beer = {
+      continent: 'europe',
       locations: [
         { lat: 55.676, lon: 12.566, town: 'Copenhagen' },
         { lat: 55.566, lon: 9.753, town: 'Fredericia' },
@@ -51,6 +54,28 @@ describe('picking beers', () => {
     const recent = easy.slice(3).map((b) => b.id)
     const ids = pickBeers(beers, { ...settings, levels: ['easy'] }, recent)
     expect(ids.sort()).toEqual(easy.slice(0, 3).map((b) => b.id).sort())
+  })
+})
+
+describe('continents', () => {
+  const beer = (id: string, continent: Beer['continent']) => ({ ...beers[0], id, continent })
+  const mixed = [
+    ...Array.from({ length: 40 }, (_, i) => beer(`e${i}`, 'europe')),
+    ...Array.from({ length: 6 }, (_, i) => beer(`n${i}`, 'north-america')),
+  ]
+  const pick = (continents: Settings['continents'], rounds = 10) =>
+    pickBeers(mixed, { ...settings, rounds, continents })
+  it('only uses the chosen continents', () => {
+    expect(pick(['north-america']).every((id) => id.startsWith('n'))).toBe(true)
+    expect(pick(['europe']).every((id) => id.startsWith('e'))).toBe(true)
+  })
+  it('gives each chosen continent an equal share, then fills up', () => {
+    const ids = pick(['europe', 'north-america'])
+    expect(ids.filter((id) => id.startsWith('n'))).toHaveLength(5)
+    expect(new Set(pick(['europe', 'north-america'], 20)).size).toBe(20)
+  })
+  it('forgives bigger misses on the bigger continent', () => {
+    expect(pointsFor(500, CONTINENTS['north-america'].decayKm)).toBeGreaterThan(pointsFor(500, CONTINENTS.europe.decayKm))
   })
 })
 
@@ -89,13 +114,16 @@ describe('beer data', () => {
     expect(new Set(beers.map((b) => b.id)).size).toBe(beers.length)
     for (const b of beers) {
       expect(b.id).toMatch(/^[a-z0-9-]+$/)
+      expect(Object.keys(CONTINENTS), b.name).toContain(b.continent)
       expect(['easy', 'medium', 'hard']).toContain(b.difficulty)
       expect(b.locations.length, b.name).toBeGreaterThan(0)
       for (const l of b.locations) {
-        expect(l.lat, b.name).toSatisfy((v: number) => v > 27 && v < 72)
-        expect(l.lon, b.name).toSatisfy((v: number) => v > -32 && v < 60)
+        const [south, north, west, east] = b.continent === 'europe' ? [27, 72, -32, 60] : [7, 72, -170, -50]
+        expect(l.lat, b.name).toSatisfy((v: number) => v > south && v < north)
+        expect(l.lon, b.name).toSatisfy((v: number) => v > west && v < east)
         expect(l.town, b.name).toBeTruthy()
       }
+      if (b.photo) expect(existsSync(`public/photos/${b.photo.file}`), b.name).toBe(true)
       if (b.photo) for (const k of ['file', 'credit', 'licence', 'source'] as const) expect(b.photo[k], b.name).toBeTruthy()
     }
   })

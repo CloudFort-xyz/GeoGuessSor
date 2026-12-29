@@ -1,6 +1,6 @@
 # GeoGuessSör
 
-See a beer, guess on a map of Europe where it was brewed. Play alone, or pass one device around with 2 to 4 players ("hot seat"). It installs as an app and works offline.
+See a beer, guess on a map where it was brewed. Play alone, or pass one device around with 2 to 4 players ("hot seat"). It installs as an app and works offline.
 
 ## Run it
 
@@ -23,19 +23,25 @@ Every push to `main` is tested and deployed to GitHub Pages by `.github/workflow
   "name": "Carlsberg",
   "brewery": "Carlsberg",
   "country": "Denmark",
+  "continent": "europe",
   "difficulty": "easy",
   "note": "Shown after the guess.",
-  "photo": { "file": "carlsberg.jpg", "credit": "Name", "licence": "CC BY-SA 4.0", "source": "https://…" },
-  "locations": [{ "lat": 55.67594, "lon": 12.56553, "town": "Copenhagen" }]
+  "photo": { "file": "carlsberg.jpg", "credit": "Name", "licence": "CC BY-SA 3.0", "licenceUrl": "https://…", "source": "https://…", "changes": "resized" },
+  "locations": [
+    { "lat": 55.67594, "lon": 12.56553, "town": "Copenhagen" },
+    { "lat": 55.55, "lon": 9.73, "town": "Fredericia" }
+  ]
 }
 ```
 
 - `locations` lists every accepted answer, the original home first. A guess is scored against the closest one.
-- `photo` is optional. The file goes in `public/photos/`. Beers without a photo get a drawn bottle.
+- `continent` is `europe` or `north-america`. The start screen offers every continent that has beers. New ones go in `src/continents.ts`.
+- `photo` is optional. The file goes in `public/photos/`. Beers without a photo get a drawn bottle. Photos keep their own licences, given with each record.
+- `node scripts/import-beers.mjs <folder> <continent>` replaces one continent's beers and photos with a prepared `beers.json` and `images/` folder.
 
 ## Scoring
 
-Within 15 km is worth the full 5,000 points. Beyond that the score falls off smoothly: about 3,100 points at 300 km and 1,000 at 1,000 km. See `src/game.ts`.
+Within 15 km is worth the full 5,000 points. Beyond that the score falls off smoothly: for a European beer, about 3,100 points at 300 km and 1,000 at 1,000 km. North America is larger, so it is more forgiving: about 3,600 points at 300 km. See `src/game.ts`.
 
 ## Credits
 
